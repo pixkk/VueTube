@@ -76,7 +76,7 @@ jobs:
           path: android/app/build/outputs/apk/release/app-release.apk
   ios:
     name: Build iOS platform
-    runs-on: macos-14
+    runs-on: macos-15
     needs: [build]
     steps:
       - name: Checkout
