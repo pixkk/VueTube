@@ -113,9 +113,9 @@
               <template
                 v-for="text in video.metadata.contents.find(
                   (content) => content.slimVideoInformationRenderer
-                ).slimVideoInformationRenderer.collapsedSubtitle.runs"
-              >{{ text.text }}</template
-              >
+                )?.slimVideoInformationRenderer.collapsedSubtitle.runs"
+              >{{ text?.text }}</template>
+<!--              <p v-if="video.metadata.contents[0]?.videoMetadataViewModel">{{ video.metadata.contents[0]?.videoMetadataViewModel?.videoSubtitle.videoSubtitleViewModel.subtitle.content }}</p>-->
             </div>
           </div>
         </div>

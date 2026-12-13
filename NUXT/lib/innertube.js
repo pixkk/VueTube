@@ -82,6 +82,10 @@ class Innertube {
       /player_embed\.vflset\/([a-zA-Z_-]+)\/base\.js$/,
       'player-plasma-ias-phone-$1.vflset/base.js'
     )
+    baseJSUrl = baseJSUrl.replace(
+      "tcl-",
+      ''
+    )
     baseJSUrl = baseJSUrl.replaceAll("-es6-", "-ias-")
     return baseJSUrl;
   }
@@ -758,7 +762,7 @@ class Innertube {
           const sabrNDecoded = this.nfunction(serverAbrStreamingUrl);
           serverAbrStreamingUrl = serverAbrStreamingUrl.replace(/&n=[^&]*/, "&n=" + sabrNDecoded);
         }
-        else {
+        else if (sabrN && !this.isTcl) {
           const sabrNDecoded = this.nfunction(sabrN);
           serverAbrStreamingUrl = serverAbrStreamingUrl.replace(/&n=[^&]*/, "&n=" + sabrNDecoded);
         }
