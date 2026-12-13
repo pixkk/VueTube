@@ -1538,11 +1538,14 @@ const SABR_CLIENT_NAME_IDS = {
     component.audioSourceBuffer = audioSB;
     component.videoMediaSource = mediaSource;
 
+    // Look-ahead limit (seconds). Shrinks when the SourceBuffer overflows with upcoming data.
+    let maxAheadSec = 25;
+    const MIN_AHEAD_SEC = 4;
     const makeAppendQueue = (sb) => {
       let queue = Promise.resolve();
       let isWaiting = false;
       return (data) => {
-        queue = queue.then(async () => {
+        const task = queue.then(async () => {
           if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
           const el = component.$refs.player;
           if (el) {
@@ -1554,8 +1557,8 @@ const SABR_CLIENT_NAME_IDS = {
               for (let i = 0; i < buf.length; i++) {
                 if (time >= buf.start(i) && time <= buf.end(i)) { bufferAhead = buf.end(i) - time; break; }
               }
-              if (isWaiting) { if (bufferAhead < 5) { isWaiting = false; break; } }
-              else { if (bufferAhead >= 25) { isWaiting = true; } else { break; } }
+              if (isWaiting) { if (bufferAhead < maxAheadSec * 0.2) { isWaiting = false; break; } }
+              else { if (bufferAhead >= maxAheadSec) { isWaiting = true; } else { break; } }
               await new Promise(r => setTimeout(r, 250));
             }
           }
@@ -1565,24 +1568,34 @@ const SABR_CLIENT_NAME_IDS = {
             if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
             await new Promise(r => setTimeout(r, 10));
           }
-          // Evict old buffered data behind playback to prevent QuotaExceededError
-          const el2 = component.$refs.player;
-          if (el2 && !sb.updating) {
-            const time2 = el2.currentTime;
-            const buf2 = sb.buffered;
-            if (buf2.length > 0 && buf2.start(0) < time2 - 30) {
-              await new Promise((res, rej) => {
-                const onEnd = () => { sb.removeEventListener('updateend', onEnd); res(); };
-                sb.addEventListener('updateend', onEnd);
-                try { sb.remove(buf2.start(0), Math.max(0, time2 - 30)); }
-                catch { sb.removeEventListener('updateend', onEnd); res(); }
-              });
+          // Remove buffered data behind the playhead, keeping `keepSec` seconds. Returns true if
+          // something was removed.
+          const evictBehind = async (keepSec) => {
+            const player = component.$refs.player;
+            if (!player) return false;
+            while (sb.updating) {
+              if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+              await new Promise(r => setTimeout(r, 10));
             }
-          }
-          return new Promise((resolve, reject) => {
+            const end = Math.max(0, player.currentTime - keepSec);
+            const ranges = sb.buffered;
+            if (ranges.length === 0 || ranges.start(0) >= end) return false;
+            await new Promise((res) => {
+              const onEnd = () => { sb.removeEventListener('updateend', onEnd); res(); };
+              sb.addEventListener('updateend', onEnd);
+              try { sb.remove(ranges.start(0), end); }
+              catch { sb.removeEventListener('updateend', onEnd); res(); }
+            });
+            return true;
+          };
+
+          // Proactive eviction of old data behind playback
+          await evictBehind(30);
+
+          const doAppend = () => new Promise((resolve, reject) => {
             if (signal?.aborted) { reject(new DOMException('Aborted', 'AbortError')); return; }
-            const onEnd = () => { sb.removeEventListener('updateend', onEnd); resolve(); };
-            const onErr = () => { sb.removeEventListener('error', onErr); reject(new Error('SourceBuffer append error')); };
+            const onEnd = () => { sb.removeEventListener('updateend', onEnd); sb.removeEventListener('error', onErr); resolve(); };
+            const onErr = () => { sb.removeEventListener('updateend', onEnd); sb.removeEventListener('error', onErr); reject(new Error('SourceBuffer append error')); };
             sb.addEventListener('updateend', onEnd);
             sb.addEventListener('error', onErr);
             try {
@@ -1591,8 +1604,71 @@ const SABR_CLIENT_NAME_IDS = {
             }
             catch (e) { sb.removeEventListener('updateend', onEnd); sb.removeEventListener('error', onErr); reject(e); }
           });
+
+          // On a full buffer, drop only the oldest few seconds behind the playhead, retry, and
+          // repeat if still full. Keeps as much back-buffer as possible instead of wiping it.
+          const trimOldest = async (sec) => {
+            const player = component.$refs.player;
+            if (!player) return false;
+            while (sb.updating) {
+              if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+              await new Promise(r => setTimeout(r, 10));
+            }
+            const ranges = sb.buffered;
+            if (ranges.length === 0) return false;
+            const start = ranges.start(0);
+            const end = Math.min(start + sec, player.currentTime - 1);
+            if (end <= start) return false;
+            await new Promise((res) => {
+              const onEnd = () => { sb.removeEventListener('updateend', onEnd); res(); };
+              sb.addEventListener('updateend', onEnd);
+              try { sb.remove(start, end); }
+              catch { sb.removeEventListener('updateend', onEnd); res(); }
+            });
+            return true;
+          };
+
+          let trims = 0;
+          for (;;) {
+            try {
+              return await doAppend();
+            } catch (e) {
+              if (e?.name !== 'QuotaExceededError') throw e;
+              if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+              if (trims < 30 && await trimOldest(5)) {
+                trims++;
+                console.warn('[SABR combined] SourceBuffer full, trimmed oldest 5s behind playhead');
+                continue;
+              }
+              // The buffer is full of upcoming data.
+              // Shrink the forward buffer: halve the look-ahead limit, drop everything past it
+              // from both buffers and restart the stream from the new buffer end.
+              const player = component.$refs.player;
+              if (!player || maxAheadSec <= MIN_AHEAD_SEC) throw e;
+              maxAheadSec = Math.max(MIN_AHEAD_SEC, Math.floor(maxAheadSec / 2));
+              const cutFrom = player.currentTime + maxAheadSec;
+              console.warn('[SABR combined] SourceBuffer full of upcoming data, look-ahead reduced to', maxAheadSec, 's');
+              for (const buf of [videoSB, audioSB]) {
+                while (buf.updating) {
+                  if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+                  await new Promise(r => setTimeout(r, 10));
+                }
+                await new Promise((res) => {
+                  const onEnd = () => { buf.removeEventListener('updateend', onEnd); res(); };
+                  buf.addEventListener('updateend', onEnd);
+                  try { buf.remove(cutFrom, Infinity); }
+                  catch { buf.removeEventListener('updateend', onEnd); res(); }
+                });
+              }
+              const restart = new Error('SABR buffer shrunk, restarting stream');
+              restart.name = 'SabrBufferShrunk';
+              throw restart;
+            }
+          }
         });
-        return queue;
+        // A rejected append must not poison later ones (needed for the stream restart)
+        queue = task.catch(() => {});
+        return task;
       };
     };
 
@@ -1640,8 +1716,26 @@ const SABR_CLIENT_NAME_IDS = {
     // buffered around the playhead instead of closing the stream early.
     const streamWithResume = async () => {
       let params = streamParams;
+      let shrinkRestarts = 0;
       for (let attempt = 0; attempt < 5; attempt++) {
-        const result = await runStream(params);
+        let result;
+        try {
+          result = await runStream(params);
+        } catch (e) {
+          // Buffer overflowed and was shrunk: continue from the end of what is still buffered
+          if (e?.name !== 'SabrBufferShrunk' || signal?.aborted || ++shrinkRestarts > 10) throw e;
+          attempt--;
+          const player = component.$refs.player;
+          if (!player) return;
+          let from = player.currentTime;
+          const rng = player.buffered;
+          for (let i = 0; i < rng.length; i++) {
+            if (player.currentTime >= rng.start(i) - 0.5 && player.currentTime <= rng.end(i)) { from = rng.end(i); break; }
+          }
+          console.warn('[SABR combined] Restarting stream from', from);
+          params = { ...streamParams, playerTimeMs: Math.round(from * 1000) };
+          continue;
+        }
         const el = component.$refs.player;
         if (result?.isLive || signal?.aborted || !el) return;
         let resumeSec = el.currentTime;
