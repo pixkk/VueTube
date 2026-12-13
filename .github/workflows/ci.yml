@@ -92,6 +92,14 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
       - name: Install dependencies
         run: npm i
+      - name: Set up XCode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - name: Show Xcode and iOS SDK
+        run: |
+          xcodebuild -version
+          xcodebuild -showsdks
       - name: Prepare iOS native dependencies
         run: |
           npx cap copy ios
@@ -102,10 +110,6 @@ jobs:
           done
           cd ios/App
           pod install
-      - name: Set up XCode
-        uses: maxim-lobanov/setup-xcode@v1
-        with:
-          xcode-version: 16.0.0
       - name: Add `GoogleService-Info.plist`
         run: echo "${{ env.GOOGLE_SERVICE_INFO_PLIST }}" > ios/App/App/GoogleService-Info.plist
       - name: Build and archive with xcodebuild
