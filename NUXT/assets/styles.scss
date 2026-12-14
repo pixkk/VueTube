@@ -74,3 +74,19 @@
   height: inherit;
   width: inherit;
 }
+
+/* With viewport-fit=cover the page is drawn under the system navigation bar
+   (back / home / recents). Keep an opaque strip there on every page so the
+   content doesn't show through behind the system buttons. The inset is 0
+   while the bar is hidden, so the strip disappears. */
+body::after {
+  content: "";
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: env(safe-area-inset-bottom);
+  background: rgb(var(--v-theme-background));
+  pointer-events: none;
+  z-index: 99;
+}

@@ -50,8 +50,11 @@
       "
         :style="{
         transform: shortTransition ? 'translateY(-100%)' : '',
-        objectFit: contain ? 'contain' : 'cover',
-        maxHeight: isFullscreen ? '' : '50vh',
+        objectFit: 'contain',
+        width: '100%',
+        height: isFullscreen ? '100%' : 'auto',
+        maxWidth: '100%',
+        maxHeight: isFullscreen ? '100%' : '50vh',
         borderRadius:
           $store.state.tweaks.roundWatch && !isFullscreen
             ? `${$store.state.tweaks.roundTweak / 3}rem ${
@@ -111,8 +114,6 @@
         down: () => {
           if (isFullscreen) fullscreenHandler(true);
         },
-        right: () => (contain = true),
-        left: () => (contain = false),
       }"
       variant="text"
       rounded="0"
@@ -146,8 +147,6 @@
         down: () => {
           if (isFullscreen) fullscreenHandler(true);
         },
-        right: () => (contain = false),
-        left: () => (contain = true),
       }"
       variant="text"
       rounded="0"
@@ -476,7 +475,6 @@ export default {
       customCaptionHtml: "",
       webCaptionList: null,
       captionsReserve: 0,
-      contain: true,
       skipping: 0,
       progress: 0,
       buffered: 0,
@@ -517,18 +515,6 @@ export default {
   },
   async mounted() {
     this.$emit("ready");
-    screen.orientation.addEventListener('change', (e)=> {
-
-      if (e.currentTarget.type === 'landscape-primary') {
-        this.$refs.player.width = this.$refs.vidcontainer.offsetWidth;
-        this.$refs.player.height = "auto";
-      } else if (e.currentTarget.type === 'portrait-primary') {
-        this.$refs.player.width = this.$refs.vidcontainer.offsetWidth;
-        if (this.$refs.player.height < (50 * window.innerHeight) / 100) {
-          this.$refs.player.height = this.$refs.vidcontainer.offsetWidth / (this.$refs.player?.videoWidth / this.$refs.player?.videoHeight);
-        }
-      }
-    });
 
     this.isSegment = false;
     this.poster = await $youtube.getThumbnail(this.$route.query.v, '', []);

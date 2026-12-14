@@ -240,6 +240,9 @@ export default {
   /* box-shadow: inset 0 0 10rem var(--v-background-base) !important; */
   height: calc(4rem + env(safe-area-inset-bottom)) !important;
   padding-bottom: env(safe-area-inset-bottom) !important;
+  /* the padding above sits under the system navigation bar: it must be
+     opaque, or page content shows through behind the system buttons */
+  background: rgb(var(--v-theme-surface));
   box-shadow: none !important;
   position: fixed;
   z-index: 100;
