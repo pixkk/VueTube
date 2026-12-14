@@ -1,5 +1,30 @@
 // General utility functions for the renderers
+import constants from "./constants";
+
 class rendererUtils {
+  // "90", "90s", "1h2m30s" -> seconds
+  static parseTimeParam(value) {
+    if (/^\d+s?$/.test(value)) return parseInt(value);
+    const [, h = 0, m = 0, s = 0] = value.match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/) || [];
+    return Number(h) * 3600 + Number(m) * 60 + Number(s);
+  }
+
+  static openInternal(router, url) {
+    const target = new URL(url, window.location.origin);
+    const current = new URL(window.location.href);
+    const time = target.searchParams.get("t");
+    if (
+      time !== null &&
+      target.pathname === "/watch" &&
+      current.pathname === "/watch" &&
+      target.searchParams.get("v") === current.searchParams.get("v")
+    ) {
+      window.dispatchEvent(new CustomEvent(constants.SEEK_EVENT, { detail: this.parseTimeParam(time) }));
+      return;
+    }
+    return router.push(url);
+  }
+
   static getNavigationEndpoints(base) {
     if (!base) return;
     if (base.urlEndpoint) {
