@@ -383,9 +383,10 @@
       <!-- Comments -->
 
       <comments
-        v-if="$refs.player && loaded && video?.commentData?.carouselTitles[0]?.carouselTitleViewModel.title && parseFloat(video.commentData?.carouselTitles[0]?.carouselTitleViewModel?.subtitle?.replace(',', '.')) >= 1"
+        v-if="$refs.player && loaded && video?.commentData?.title && video.commentContinuation && parseFloat(video.commentData.count.replace(',', '.')) >= 1"
         :commentsContinuations="video.commentContinuation"
-        :comments="video?.commentData"
+        :comments-source="video.commentSource"
+        :comments="video.commentData"
       />
 <!--      <div v-if="loaded && video?.commentData?.commentCount?.runs && parseFloat(video.commentData?.commentCount?.runs[0]?.text.replace(',', '.')) >= 1" @click="toggleComment">-->
 <!--        <v-card-->
@@ -437,9 +438,10 @@
         class="scroll-y comments"
       >
         <mainCommentRenderer
-          v-model="showComments"
-          :comment-data="video.commentData"
+          v-if="showComments"
+          :key="video.commentContinuation"
           :default-continuation="video.commentContinuation"
+          :source="video.commentSource"
         ></mainCommentRenderer>
       </div>
 
