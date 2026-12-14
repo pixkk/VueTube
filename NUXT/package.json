@@ -4,10 +4,14 @@
   "private": true,
   "scripts": {
     "dev": "nuxt dev -p 3001",
+    "dev:bun": "bun --bun run dev",
     "rundevproxy": "cd ../devproxy && npm run start",
+    "rundevproxy:bun": "cd ../devproxy && bun run start:bun",
     "start": "nuxt generate",
     "build": "nuxi build",
+    "build:bun": "NITRO_PRESET=bun bun --bun run build",
     "generate": "nuxt generate",
+    "generate:bun": "bun --bun run generate",
     "lint": "eslint --fix --ext .js,.vue --ignore-path .eslintignore ."
   },
   "dependencies": {

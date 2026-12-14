@@ -7,6 +7,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
+    "start:bun": "bun server.js",
     "install_chromium_windows": "$env:PLAYWRIGHT_DOWNLOAD_CONNECTION_TIMEOUT=\"120000\"; npx playwright install chromium"
   },
   "dependencies": {
