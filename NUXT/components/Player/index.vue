@@ -902,6 +902,7 @@ export default {
     }
   },
   beforeUnmount() {
+    if (this.isFullscreen) this.exitFullscreen();
     this.stopCaptions();
     this.cleanup();
     if (this._motionOrientationHandler) {

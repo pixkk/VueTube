@@ -149,6 +149,9 @@ export default {
   },
 
   mounted() {
+    // Pages with this layout never use the fullscreen player
+    this.$vuetube.statusBar.show();
+    this.$vuetube.navigationBar.show();
     const searchHistory = this.getSearchHistory();
     this.response = searchHistory
       .slice()
