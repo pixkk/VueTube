@@ -87,7 +87,7 @@ function langModule(subPack, listPacks) {
 
   if (!subPack) return languagePack;
   languagePack = languagePack[subPack];
-  console.log("RETURNING:", languagePack);
+  // console.log("RETURNING:", languagePack);
   return languagePack;
 }
 

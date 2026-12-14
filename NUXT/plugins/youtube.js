@@ -191,6 +191,30 @@ const innertubeModule = {
     }
   },
 
+  async getComments(continuation, source, parentId = null) {
+    return await InnertubeAPI.getCommentsAsync(continuation, source, parentId);
+  },
+
+  async getCommentDetail(detailToken, source, commentId) {
+    return await InnertubeAPI.getCommentDetailAsync(detailToken, source, commentId);
+  },
+
+  isSignedIn() {
+    return !!InnertubeAPI?.isAuthedUser();
+  },
+
+  async performCommentAction(action, source) {
+    return await InnertubeAPI.performCommentActionAsync(action, source);
+  },
+
+  canTranslateComments(source) {
+    return !!InnertubeAPI?.canTranslateComments(source);
+  },
+
+  async translateComment(text, source) {
+    return await InnertubeAPI.translateCommentAsync(text, localStorage.getItem("language") || "en", source);
+  },
+
   async getThumbnail(id, resolution, backupThumbnail) {
     if (resolution === "max" || resolution === "resmax") {
       let maxResUrl = `https://img.youtube.com/vi/${id}/maxresdefault.jpg`;

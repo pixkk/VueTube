@@ -104,6 +104,21 @@ export default {
     },
   },
 
+  comments: {
+    replies: "Відповіді",
+    hideReplies: "Сховати відповіді",
+    moreReplies: "Показати ще відповіді",
+    translate: "Перекласти",
+    showOriginal: "Показати оригінал",
+    translating: "Перекладаємо…",
+    voteNeedsChannel: "Щоб оцінювати коментарі, створіть канал YouTube у цьому акаунті",
+    voteFailed: "Не вдалося зберегти оцінку",
+    translateFailed: "Не вдалося перекласти коментар",
+    loadFailed: "Не вдалося завантажити коментарі",
+    readMore: "Читати далі",
+    showLess: "Згорнути",
+  },
+
   events: {
     welcome: "Ласкаво просимо до VueTube",
     tagline: "Майбутнє відео-стрімінгу",

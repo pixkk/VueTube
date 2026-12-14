@@ -168,6 +168,21 @@ export default {
     }
   },
 
+  comments: {
+    replies: "Replies",
+    hideReplies: "Hide replies",
+    moreReplies: "Show more replies",
+    translate: "Translate",
+    showOriginal: "Show original",
+    translating: "Translating…",
+    voteNeedsChannel: "Create a YouTube channel on this account to rate comments",
+    voteFailed: "Could not save your vote",
+    translateFailed: "Could not translate the comment",
+    loadFailed: "Could not load comments",
+    readMore: "Read more",
+    showLess: "Show less",
+  },
+
   events: {
     welcome: "Welcome to VueTube",
     tagline: "The future of video streaming",

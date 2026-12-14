@@ -1,164 +1,84 @@
 <template>
-  <dialog-base>
-<!--    <template v-slot:header>-->
-<!--      <v-toolbar-title>-->
-<!--        <template v-for="text in commentData?.headerText?.runs">-->
-<!--          <template v-if="text.bold">-->
-<!--            <strong :key="text.text">{{ text.text + "(" + commentData?.commentCount?.runs[0]?.text + ")" }}</strong>-->
-<!--          </template>-->
-<!--          <template v-else>{{ text.text }} {{ "(" + commentData?.commentCount?.runs[0]?.text + ")" }}</template>-->
-<!--        </template>-->
-<!--      </v-toolbar-title>-->
-<!--      <v-spacer></v-spacer>-->
-<!--      <v-btn
-      elevation="0" icon @click="$emit('changeState', false)">-->
-<!--        <v-icon>mdi-close</v-icon>-->
-<!--      </v-btn>-->
-<!--    </template>-->
-
-    <div
-      v-for="(comment, index) in comments"
-      :key="index"
-      class="commentElement"
-    >
-      <v-list-item class="px-0 ms-5 me-5">
-        <component
-          :is="Object.keys(comment)[0]"
-          v-if="comment && getComponents()[Object.keys(comment)[0]]"
-          :comment="comment[Object.keys(comment)[0]]"
-          :continuationToken="comment.commentThreadRenderer?.replies?.commentRepliesRenderer.contents[0].continuationItemRenderer.button.buttonRenderer.command.continuationCommand.token"
-          @intersect="paginate"
-          @showReplies="openReply"
-        ></component>
-      </v-list-item>
-      <v-divider v-if="comment && getComponents()[Object.keys(comment)[0]]"></v-divider>
-    </div>
-
-    <div v-if="loading" class="loading">
-      <v-sheet
-        v-for="i in comments.length <= 0 ? 5 : 1"
-        :key="i"
-        color="background"
-      >
-        <v-skeleton-loader type="list-item-avatar-three-line" />
-      </v-sheet>
-    </div>
-
-    <template v-slot:reveal>
-      <main-comment-reply-renderer
-        v-if="showReply && replyData"
-        :showReplies="showReply"
-        @changeState="showReply = $event"
-        :parentComment="replyData.parent"
-        :defaultContinuation="replyData.replyContinuation"
-        class="transition-fast-in-fast-out v-card--reveal"
-        style="height: 100%"
-        @closeComments="$emit('changeState', false)"
-      ></main-comment-reply-renderer>
+  <div class="comments-list">
+    <template v-if="header">
+      <comments-header-renderer :comment="header" />
+      <v-divider />
     </template>
-  </dialog-base>
+    <template v-for="comment in comments" :key="comment.id">
+      <div class="px-4">
+        <comment-thread-renderer :comment="comment" :source="source" />
+      </div>
+      <v-divider />
+    </template>
+
+    <observer v-if="continuation && !loading && !error" @intersect="paginate" />
+
+    <div v-if="loading">
+      <v-skeleton-loader
+        v-for="i in comments.length === 0 ? 5 : 1"
+        :key="i"
+        type="list-item-avatar-three-line"
+        class="bg-background"
+      />
+    </div>
+    <div v-else-if="error" class="d-flex flex-column align-center pa-4">
+      <span class="text-error mb-2">{{ lang.loadFailed }}</span>
+      <v-btn variant="tonal" size="small" @click="paginate">
+        <v-icon>mdi-refresh</v-icon>
+      </v-btn>
+    </div>
+  </div>
 </template>
 
 <script>
-import dialogBase from "~/components/dialogBase.vue";
 import commentThreadRenderer from "~/components/Comments/commentThreadRenderer.vue";
 import commentsHeaderRenderer from "~/components/Comments/commentsHeaderRenderer.vue";
-import mainCommentReplyRenderer from "~/components/Comments/mainCommentReplyRenderer.vue";
-import continuationItemRenderer from "~/components/observer.vue";
-
-import backType from "~/lib/classes/backType";
+import observer from "~/components/observer.vue";
 
 export default {
   components: {
-    dialogBase,
     commentThreadRenderer,
     commentsHeaderRenderer,
-    mainCommentReplyRenderer,
-    continuationItemRenderer,
+    observer,
   },
-  emits: ["changeState"],
-  props: ["defaultContinuation", "commentData", "showComments"],
+  props: {
+    defaultContinuation: { type: String, default: null },
+    // Client that produced the continuation: "tv" (signed in) or "mweb" (anonymous)
+    source: { type: String, default: "mweb" },
+  },
 
-  data: () => ({
-    loading: true,
-    comments: [],
-    continuation: null,
-    showReply: false,
-    replyData: {},
-  }),
+  data() {
+    return {
+      lang: this.$lang("comments"),
+      loading: false,
+      error: false,
+      comments: [],
+      header: null,
+      continuation: this.defaultContinuation,
+    };
+  },
 
   mounted() {
-    if (!this.continuation) this.continuation = this.defaultContinuation;
     this.paginate();
   },
 
   methods: {
-    getComponents() {
-      return this.$options.components;
-    },
-
-    paginate() {
-      if (this.continuation) {
-        this.loading = true;
-        const watcherIndex = this.comments.findIndex(
-          (comment) => comment.continuationItemRenderer
-        );
-        if (watcherIndex) this.comments.splice(watcherIndex, 1);
-        this.$youtube
-          .getContinuation(this.continuation, "next", "web")
-          .then((result) => {
-            let processed;
-            if (
-              result.data.onResponseReceivedEndpoints?.find(
-                (endpoints) => endpoints.reloadContinuationItemsCommand
-              )
-            ) {
-              processed = result.data.onResponseReceivedEndpoints.map(
-                (endpoints) =>
-                  endpoints.reloadContinuationItemsCommand.continuationItems
-              );
-            } else {
-              processed = result.data.onResponseReceivedEndpoints?.map(
-                (endpoints) =>
-                  endpoints?.appendContinuationItemsAction?.continuationItems
-              );
-            }
-            processed = processed.flat(1);
-            this.comments = this.comments.concat(processed);
-            this.continuation = this.findContinuation(processed);
-            console.log("comments", this.comments);
-            if (this.comments) this.loading = false;
-          });
+    async paginate() {
+      if (this.loading || !this.continuation) return;
+      this.loading = true;
+      this.error = false;
+      try {
+        const page = await this.$youtube.getComments(this.continuation, this.source);
+        const known = new Set(this.comments.map((comment) => comment.id));
+        this.comments.push(...page.comments.filter((comment) => !known.has(comment.id)));
+        this.continuation = page.continuation;
+        if (!this.header && page.header) this.header = page.header;
+      } catch (error) {
+        console.error(error);
+        this.error = true;
+      } finally {
+        this.loading = false;
       }
-    },
-
-    findContinuation(newResponses) {
-      const continuationItemParent = newResponses.find(
-        (item) => item?.continuationItemRenderer
-      );
-
-      const newContinuation =
-        continuationItemParent?.continuationItemRenderer?.continuationEndpoint
-          ?.continuationCommand?.token;
-
-      return newContinuation;
-    },
-
-    openReply(event) {
-      this.showReply = true;
-      if (this.showReply) {
-        const dismissReply = new backType(
-          () => {
-            this.showReply = false;
-          },
-          () => {
-            return this.showReply;
-          }
-        );
-        this.$vuetube.addBackAction(dismissReply);
-      }
-
-      this.replyData = { parent: event, replyContinuation: event?.replies?.commentRepliesRenderer?.contents[0]?.continuationItemRenderer?.button?.buttonRenderer?.command?.continuationCommand?.token };
     },
   },
 };

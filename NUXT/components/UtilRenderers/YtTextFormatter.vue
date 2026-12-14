@@ -54,7 +54,7 @@ export default {
       this.$vuetube.openExternal(url);
     },
     async openInternal(url) {
-      await this.$router.push(url);
+      await this.$rendererUtils.openInternal(this.$router, url);
     },
   },
 };

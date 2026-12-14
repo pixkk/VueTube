@@ -77,6 +77,21 @@ export default {
     },
   },
 
+  comments: {
+    replies: "Ответы",
+    hideReplies: "Скрыть ответы",
+    moreReplies: "Показать ещё ответы",
+    translate: "Перевести",
+    showOriginal: "Показать оригинал",
+    translating: "Выполняется перевод…",
+    voteNeedsChannel: "Чтобы оценивать комментарии, создайте канал YouTube в этом аккаунте",
+    voteFailed: "Не удалось сохранить оценку",
+    translateFailed: "Не удалось перевести комментарий",
+    loadFailed: "Не удалось загрузить комментарии",
+    readMore: "Читать дальше",
+    showLess: "Свернуть",
+  },
+
   events: {
     welcome: "Добро пожаловать в VueTube",
     tagline: "Это будущее видео потока",

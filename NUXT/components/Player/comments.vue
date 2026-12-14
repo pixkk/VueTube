@@ -24,9 +24,7 @@
           v-bind="activatorProps"
         >
           <v-card-text class="comment-count keep-spaces px-0">
-            <span v-for="(text, i) in comments.carouselTitles" :key="i">
-              {{ text.carouselTitleViewModel.title }} {{ "(" + text.carouselTitleViewModel?.subtitle + ")" }}
-            </span>
+            <span>{{ comments.title }} ({{ comments.count }})</span>
           </v-card-text>
           <v-icon size="small">mdi-unfold-more-horizontal</v-icon>
         </v-card>
@@ -41,8 +39,8 @@
             down: () => (sheet = false),
           }"
         >
-          <h3 v-for="(text, i) in comments.carouselTitles" :key="i" class="text-subtitle-1 font-weight-bold">
-            {{ text.carouselTitleViewModel.title }} {{ "(" + text.carouselTitleViewModel?.subtitle + ")" }}
+          <h3 class="text-subtitle-1 font-weight-bold">
+            {{ comments.title }} ({{ comments.count }})
           </h3>
           <v-spacer />
           <v-btn
@@ -56,10 +54,9 @@
           class="pa-0 d-flex flex-column"
         >
           <mainCommentRenderer
-            :showComments="showComments"
-            @changeState="showComments = $event"
-            :comment-data="comments"
+            :key="commentsContinuations"
             :default-continuation="commentsContinuations"
+            :source="commentsSource"
           ></mainCommentRenderer>
 
         </v-card-text>
@@ -73,17 +70,19 @@ import MainCommentRenderer from "../Comments/mainCommentRenderer.vue";
 export default {
   components: {MainCommentRenderer},
   props: {
+    // { title, count } of the comments section
     comments: {
       type: Object,
     },
-    commentsContinuations : {
-
-    }
+    commentsContinuations: {
+      type: String,
+    },
+    commentsSource: {
+      type: String,
+    },
   },
-  emits: ["commentsHandler"],
   data: () => ({
     sheet: false,
-    showComments: false,
   }),
 }
 </script>
