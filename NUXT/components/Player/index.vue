@@ -515,6 +515,9 @@ export default {
   },
   async mounted() {
     this.$emit("ready");
+    // Timestamp links in the description and comments of this video
+    this.onSeekRequest = (event) => this.userSeek(event.detail);
+    window.addEventListener(constants.SEEK_EVENT, this.onSeekRequest);
 
     this.isSegment = false;
     this.poster = await $youtube.getThumbnail(this.$route.query.v, '', []);
@@ -902,6 +905,7 @@ export default {
     }
   },
   beforeUnmount() {
+    window.removeEventListener(constants.SEEK_EVENT, this.onSeekRequest);
     if (this.isFullscreen) this.exitFullscreen();
     this.stopCaptions();
     this.cleanup();
@@ -942,23 +946,6 @@ export default {
     },
     loadedDataEvent() {
 
-      try {
-
-        window.navigation.addEventListener("navigate", (event) => {
-          const url = new URL(event.destination.url);
-
-          const tParam = url.searchParams.get("t");
-          this.setStartTime(tParam)
-        })
-      }catch (e) {
-        window.addEventListener('locationchange', function (event) {
-          const url = new URL(event.destination.url);
-
-          const tParam = url.searchParams.get("t");
-          this.setStartTime(tParam)
-        });
-
-      }
       // networkState: An integer property that represents the network state of the video. The possible values are:
       // NETWORK_EMPTY (0): No source has been set or the video element's load() method has not been called.
       // NETWORK_IDLE (1): The video element's load() method has been called, and the video is fetching the media resource.
