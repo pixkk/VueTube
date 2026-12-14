@@ -18,6 +18,19 @@ $ npm run generate
 $ npm run lint
 ```
 
+### Running with Bun
+
+The same steps work with [Bun](https://bun.sh) as the runtime (`bun install` creates `bun.lock` next to `package-lock.json`):
+
+```bash
+$ bun install
+$ bun run dev:bun          # dev server on the Bun runtime
+$ bun run generate:bun     # static build for /android and /ios
+$ bun run rundevproxy:bun  # dev proxy on the Bun runtime
+```
+
+`dev:bun` / `generate:bun` are shortcuts for `bun --bun run dev` / `bun --bun run generate`: without `--bun` the Nuxt CLI still runs on Node. `build:bun` builds the Nitro server with the `bun` preset; start it with `bun run ./.output/server/index.mjs`.
+
 For detailed explanation on how things work, check out the [documentation](https://nuxtjs.org).
 
 ## Recommended VSCode Setup for Auto-Formatting
