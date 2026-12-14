@@ -9,6 +9,7 @@ import {Capacitor, CapacitorHttp as Http} from "@capacitor/core";
 import {delay, getBetweenStrings, getCpn, getThumbnailUtil, httpGetText} from "./utils";
 import rendererUtils from "./renderers";
 import constants, {clientConfigs} from "./constants";
+import {encodeTranslateAction, parseCommentsHeader, parseCommentsPage, tvCommentsContinuation} from "./comments";
 import * as acorn from "acorn";
 import {generate} from "astring";
 import {
@@ -83,7 +84,7 @@ class Innertube {
       "tcl-",
       ''
     )
-    baseJSUrl = baseJSUrl.replaceAll("-es6-", "-ias-")
+    baseJSUrl = baseJSUrl.replaceAll("-es6", "-ias")
     return baseJSUrl;
   }
   /**
@@ -146,7 +147,7 @@ class Innertube {
         }
         else {
           // Use web base.js
-          baseJsUrl = this.processBaseJSUrl(livingRoomConfig.jsUrl.replace("tv-player-ias.vflset/tv-player-ias.js", "player-plasma-ias-phone-" + livingRoomConfig.hl + ".vflset/base.js"));
+          baseJsUrl = this.processBaseJSUrl(livingRoomConfig.jsUrl.replace(/tv-player-(?:ias|es6)\.vflset\/tv-player-(?:ias|es6)\.js/,"player-plasma-ias-phone-" + livingRoomConfig.hl + ".vflset/base.js"));
         }
       }
       this.saveBaseJSVersion(baseJsUrl);
@@ -373,6 +374,82 @@ class Innertube {
     return this.wrapResponse(response);
   }
 
+  commentClient(source) {
+    const isAuthed = this.isAuthedUser();
+    if (source === "tv") {
+      return {
+        client: constants.INNERTUBE_CLIENT_TV(this.context.client),
+        headers: constants.INNERTUBE_HEADER(this.context.client, isAuthed),
+      };
+    }
+    return {
+      client: {
+        ...constants.INNERTUBE_VIDEO(this.context.client),
+        clientName: "MWEB",
+        clientVersion: constants.YT_API_VALUES.VERSION_WEB,
+      },
+      headers: {
+        ...constants.INNERTUBE_HEADER(this.context.client, false),
+        ...this.authHeader(),
+      },
+    };
+  }
+
+  async getCommentsAsync(continuation, source, parentId = null) {
+    const { client, headers } = this.commentClient(source);
+    const response = this.wrapResponse(await Http.post({
+      url: `${constants.URLS.YT_BASE_API}/next?key=${this.key}`,
+      data: { context: { client }, continuation },
+      headers,
+    }).catch((error) => error));
+    if (!response.success) {
+      throw new Error(`Could not get comments: ${response.status_code} - ${response.message}`);
+    }
+    return parseCommentsPage(response.data, parentId);
+  }
+
+  async getCommentDetailAsync(detailToken, source, commentId) {
+    const page = await this.getCommentsAsync(detailToken, source, commentId);
+    return page.parent;
+  }
+
+  async performCommentActionAsync(action, source) {
+    const { client, headers } = this.commentClient(source);
+    const response = this.wrapResponse(await Http.post({
+      url: `${constants.URLS.YT_BASE_API}/comment/perform_comment_action?key=${this.key}`,
+      data: { context: { client }, actions: [action] },
+      headers,
+    }).catch((error) => error));
+    if (!response.success || response.data?.actionResults?.some((result) => result.status === "STATUS_FAILED")) {
+      throw new Error(`Comment action failed: ${response.status_code} - ${response.message || JSON.stringify(response.data?.actionResults)}`);
+    }
+    return response.data;
+  }
+
+  canTranslateComments(source) {
+    return source !== "tv" && this.isAuthedUser();
+  }
+
+  async translateCommentAsync(text, targetLanguage, source) {
+    const cleanText = text.replace(/[^\p{L}\p{N}\p{P}\p{Z}]/gu, "");
+    const { client, headers } = this.commentClient(source);
+    const response = await Http.post({
+      url: `${constants.URLS.YT_BASE_API}/comment/perform_comment_action?key=${this.key}`,
+      data: {
+        context: { client },
+        action: encodeTranslateAction(cleanText, targetLanguage),
+      },
+      headers,
+    }).catch((error) => error);
+    const translated = this.wrapResponse(response).data?.frameworkUpdates?.entityBatchUpdate?.mutations
+      ?.find((mutation) => mutation.payload?.commentEntityPayload?.translatedContent)
+      ?.payload.commentEntityPayload.translatedContent.content;
+    if (!translated) {
+      throw new Error(`Could not translate comment: ${response?.status} - ${response?.message || response?.data?.error?.message}`);
+    }
+    return translated;
+  }
+
   async getCaptions(id) {
     const clientConfig = this.getYTConfig();
     const response = await Http.post({
@@ -392,7 +469,7 @@ class Innertube {
   async playerRequest(id, playlistID = null, reloadPlaybackContext = null) {
     let url = `${constants.URLS.YT_BASE_API}/player?key=${this.key}`;
     let clientConfig = this.getYTConfig();
-    let clientName = this.isAuthedUser() ? "TVHTML5" : (!Capacitor.isNativePlatform() ? "VISION_OS" : "WEB_EMBEDDED_PLAYER");
+    let clientName = this.isAuthedUser() ? "TVHTML5" : (!Capacitor.isNativePlatform() ? "VISION_OS" : "VISION_OS");
     let postData = {};
     let poToken;
     try {
@@ -403,10 +480,14 @@ class Innertube {
 
     switch (clientName) {
       case "WEB_EMBEDDED_PLAYER": {
-        const html = await Http.get({
+        const html = await httpGetText({
           url: constants.URLS.YT_EMBED + `${id}`,
-          params: { hl: localStorage.getItem("language") || "en" },
-          headers: {}
+          params: { hl: localStorage.getItem("language") || "en", html5: "1" },
+          headers: {
+            referer: "https://www.reddit.com/",
+            "user-agent": clientConfigs.webEmbeddedApiVal.USER_AGENT,
+          },
+          useDevProxy: true,
         }).catch((error) => error);
         // The embed page config is used for this request only
         clientConfig = this.parseYTConfig(html.data);
@@ -421,7 +502,12 @@ class Innertube {
         postData = {
           url: url,
           data: constants.VISION_OS_CLIENT(clientConfig, id, reloadPlaybackContext, this.signatureTimestamp),
-          headers: constants.CLIENT_HEADER(clientConfig),
+          headers: {
+            ...constants.CLIENT_HEADER(clientConfig),
+            "user-agent": constants.VISION_OS_API_VALUES.USER_AGENT,
+            "x-youtube-client-name": String(constants.VISION_OS_API_VALUES.CLIENT_ID),
+            "x-youtube-client-version": constants.VISION_OS_API_VALUES.VERSION_WEB,
+          },
         }
         break;
       case "TVHTML5":
@@ -824,15 +910,6 @@ class Innertube {
     )?.expandableVideoDescriptionBodyRenderer || null;
   }
 
-  extractCommentData(isTVResponse, columnUI, mobileNext) {
-    const col = isTVResponse
-      ? mobileNext.contents?.singleColumnWatchNextResults?.results?.results
-      : columnUI;
-    return col?.contents
-      ?.find((content) => content.itemSectionRenderer?.contents)
-      ?.itemSectionRenderer?.contents?.[0]?.videoMetadataCarouselViewModel || null;
-  }
-
   extractCommentContinuation(mobileNext) {
     return this.findEngagementPanel(mobileNext, "engagement-panel-comments-section")
       ?.content?.sectionListRenderer?.contents
@@ -908,6 +985,7 @@ class Innertube {
 
     const { formats: resolutions, isLive } = this.decipherFormats(streamingData);
     const collaborators = this.extractCollaborators(responseNext, mobileNext);
+    const tvCommentsToken = isTVResponse ? tvCommentsContinuation(responseNext) : null;
 
     const vidData = {
       id: details.videoId,
@@ -947,9 +1025,10 @@ class Innertube {
             ?.continuationItemRenderer?.continuationEndpoint?.continuationCommand?.token || null),
       },
       engagementPanels: mobileNext.engagementPanels || [],
-      commentData: this.extractCommentData(isTVResponse, columnUI, mobileNext),
+      commentData: parseCommentsHeader(isTVResponse ? responseNext : null, mobileNext, columnUI),
       playbackTracking: responseInfo.playbackTracking,
-      commentContinuation: this.extractCommentContinuation(mobileNext),
+      commentContinuation: tvCommentsToken || this.extractCommentContinuation(mobileNext),
+      commentSource: tvCommentsToken ? "tv" : "mweb",
     };
 
     return vidData;

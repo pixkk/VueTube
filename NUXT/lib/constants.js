@@ -18,19 +18,15 @@ const url = {
 const webVersion = "2.20260715.04.00";
 
 const androidApiVal = {
-  // VERSION: "19.09",
   VERSION: "20.38",
   CLIENTNAME: "ANDROID",
-  // VERSION_WEB: "2.20240628.01.00",
   VERSION_WEB: webVersion,
   USER_AGENT: "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Mobile Safari/537.36",
   CLIENT_WEB_M: 2,
   CLIENT_WEB_D: 1,
 };
 const androidVrApiVal = {
-  // VERSION: "16.25",
   CLIENTNAME: "ANDROID_VR",
-  // VERSION_WEB: "2.20240628.01.00",
   clientScreen: "EMBED",
   VERSION_WEB: "1.37",
   USER_AGENT: "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Mobile Safari/537.36",
@@ -38,10 +34,8 @@ const androidVrApiVal = {
   CLIENT_WEB_D: 1,
 };
 const webEmbeddedApiVal = {
-  // VERSION: "16.25",
   CLIENTNAME: "WEB_EMBEDDED_PLAYER",
   clientScreen: "EMBED",
-  // VERSION_WEB: "2.20240628.01.00",
   VERSION_WEB: webVersion,
   USER_AGENT: "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Mobile Safari/537.36",
   CLIENT_WEB_M: 2,
@@ -71,14 +65,15 @@ const MWEB = {
 const visionOsClient = {
   CLIENTNAME: "VISIONOS",
   CLIENT_ID: 101,
-  VERSION_WEB: "0.1",
-  USER_AGENT: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/125.0.0.0 Safari/537.36",
-  REFERER: url.YT_URL,
-  browserName: "Chrome",
-  browserVersion: "125.0.0.0",
-  osName: "Windows",
-  osVersion: "10.0",
-  platform: "DESKTOP",
+  clientScreen: "WATCH",
+  VERSION_WEB: "1.02",
+  USER_AGENT: "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 Safari/605.1.15",
+  browserName: "Safari",
+  browserVersion: "605.1.15",
+  deviceMake: "Apple",
+  deviceModel: "RealityDevice17,1",
+  osName: "visionOS",
+  osVersion: "26.5.23O471",
 };
 
 const tvApiVal = {
@@ -114,6 +109,8 @@ export default {
   VISION_OS_API_VALUES: visionOsClient,
   fs: filesystem,
   clientConfigs: clientConfigs,
+  // window event asking the open player to jump to `detail` seconds
+  SEEK_EVENT: "vuetube:seek",
 
   AUTHED_JSON_HEADER: () => {
     const headers = { "Content-Type": "application/json" };
@@ -131,35 +128,39 @@ export default {
   VISION_OS_CLIENT: (config, videoId = null, reloadPlaybackContext = null, signatureTimestamp) => {
     return {
       context: {
-        client:
-          {
-            gl: config.INNERTUBE_CONTEXT.client.gl,
-            hl: localStorage.getItem("language") || "en",
-            userAgent: visionOsClient.USER_AGENT,
-            clientName: visionOsClient.CLIENTNAME,
-            clientVersion: visionOsClient.VERSION_WEB,
-            osName: visionOsClient.osName,
-            osVersion: visionOsClient.osVersion,
-            platform: visionOsClient.platform,
-            browserName: visionOsClient.browserName,
-            browserVersion: visionOsClient.browserVersion,
-            clientFormFactor: "UNKNOWN_FORM_FACTOR",
-            originalUrl: visionOsClient.REFERER,
-            remoteHost: config.INNERTUBE_CONTEXT.client.remoteHost,
-            visitorData: config.INNERTUBE_CONTEXT.client.visitorData,
-          }
+        client: {
+          hl: localStorage.getItem("language") || config.INNERTUBE_CONTEXT.client.hl,
+          gl: config.INNERTUBE_CONTEXT.client.gl,
+          visitorData: config.INNERTUBE_CONTEXT.client.visitorData,
+          userAgent: visionOsClient.USER_AGENT,
+          clientName: visionOsClient.CLIENTNAME,
+          clientVersion: visionOsClient.VERSION_WEB,
+          clientScreen: visionOsClient.clientScreen,
+          browserName: visionOsClient.browserName,
+          browserVersion: visionOsClient.browserVersion,
+          deviceMake: visionOsClient.deviceMake,
+          deviceModel: visionOsClient.deviceModel,
+          osName: visionOsClient.osName,
+          osVersion: visionOsClient.osVersion,
+          utcOffsetMinutes: -new Date().getTimezoneOffset(),
         },
+        user: {
+          enableSafetyMode: false,
+          lockedSafetyMode: false
+        }
+      },
       videoId: videoId,
       contentCheckOk: true,
       racyCheckOk: true,
       playbackContext: {
         ...(reloadPlaybackContext ? { reloadPlaybackContext } : {}),
         contentPlaybackContext: {
-          signatureTimestamp: signatureTimestamp * 10000 + 1,
+          signatureTimestamp: signatureTimestamp,
           html5Preference: "HTML5_PREF_WANTS",
           lactMilliseconds: "-1",
         },
       },
+      cpn: getCpn(),
     }
   },
   TVHTML5_CLIENT: (config, videoId = null, playlistID = null, reloadPlaybackContext = null, signatureTimestamp, poToken, livingRoomPoTokenId) => {
@@ -310,7 +311,8 @@ export default {
           useSsl: true
         },
         thirdParty: {
-          embedUrl: `https://www.youtube.com/embed/${videoId}/`,
+          // Must be a non-YouTube page, the same one the embed page was requested from
+          embedUrl: "https://www.reddit.com/",
           embeddedPlayerContext: {
             visibilityFraction: 0,
             visibilityFractionSource: "EMBEDDED_PLAYER_VISIBILITY_FRACTION_SOURCE_INTERSECTION_OBSERVER",
@@ -479,6 +481,27 @@ export default {
       configInfo: info.configInfo,
       remoteHost: info.remoteHost,
       visitorData: info.visitorData,
+      // Capabilities of the real Cobalt TV app; without them YouTube drops features such as comment GIFs
+      tvAppInfo: {
+        appQuality: "TV_APP_QUALITY_FULL_ANIMATION",
+        jsEngineString: "v8/10.6.1-jit",
+        releaseVehicle: "COBALT_RELEASE_VEHICLE_ANDROID_TV",
+        cobaltAppVersion: "7.24.300",
+        cobaltStarboardVersion: "18",
+        voiceCapability: {
+          hasSoftMicSupport: true,
+          hasHardMicSupport: true,
+          useHoldToTalkPrompt: false,
+        },
+        supportsNativeScrolling: false,
+        watchPageInfo: {
+          watchPageVersion: "WATCH_PAGE_VERSION_V2025",
+          combineChannelSdEntrypoints: false,
+          enableDirectToChannelPage: false,
+          disableSpeedBumps: false,
+          enablePivotHeaderNavigationButtons: false,
+        },
+      },
     };
   },
 
