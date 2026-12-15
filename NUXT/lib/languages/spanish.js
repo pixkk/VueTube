@@ -65,8 +65,6 @@ pages: {
       custom: "Personalizado",
       dark: "Oscuro",
       black: "Negro",
-      darkmode: "Modo oscuro",
-      darkmodetagline: "Pasáte al lado oscuro.",
     },
     tweaks: {
       fullscreen: "Pantalla completa",

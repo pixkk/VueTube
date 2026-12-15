@@ -63,8 +63,6 @@ export default {
       custom: "Fərdi",
       dark: "Qaranlıq",
       black: "Qara",
-      darkmode: "Qaranlıq rejim",
-      darkmodetagline: "Bravo, Qaralma gedir.",
     },
     tweaks: {
       fullscreen: "Tam ekran",

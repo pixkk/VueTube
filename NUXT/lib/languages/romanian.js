@@ -40,8 +40,6 @@ export default {
       custom: "Customizare",
       dark: "Întuneric",
       black: "Negru",
-      darkmode: "Modul Întuneric",
-      darkmodetagline: "Bravo Six, întunecându-te."
     },
     tweaks: {
       fullscreen: "Ecran complet",

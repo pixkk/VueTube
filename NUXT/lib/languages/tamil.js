@@ -38,8 +38,6 @@ export default {
       custom: "கஸ்டம் ",
       dark: "இருள்",
       black: "கருப்பு",
-      darkmode: "இருள் அமைப்பு",
-      darkmodetagline: "நீங்கள் இருளில் செல்கிறீர்கள்..",
     },
     tweaks: {
       fullscreen: "முழு பார்வை",

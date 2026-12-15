@@ -65,8 +65,6 @@ export default {
       custom: "কাস্টম",
       dark: "অন্ধকার",
       black: "কালো",
-      darkmode: "অন্ধকার মোড",
-      darkmodetagline: "ব্রাভো সিক্স, গোয়িং ডার্ক।",
     },
     tweaks: {
       fullscreen: "ফুলস্ক্রীণ",

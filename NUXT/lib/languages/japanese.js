@@ -65,8 +65,6 @@ export default {
         custom: "カスタム",
         dark: "ダーク",
         black: "ブラック",
-        darkmode: "ダークモード",
-        darkmodetagline: "こちらブラボー・シックス、闇の中へ",
       },
       tweaks: {
         fullscreen: "全画面",

@@ -65,8 +65,6 @@ export default {
       custom: "Kustom",
       dark: "Gelap",
       black: "Hitam",
-      darkmode: "Mode Gelap",
-      darkmodetagline: "Kegelapan menunggu di sisi lain.",
     },
     tweaks: {
       fullscreen: "Layar Penuh",

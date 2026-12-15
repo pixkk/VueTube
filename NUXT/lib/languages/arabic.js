@@ -64,8 +64,6 @@ export default {
       custom: "مخصص",
       dark: "داكن",
       black: "أسود",
-      darkmode: "الوضع الداكن",
-      darkmodetagline: "احسنت ، يتم التغيير للوضع الداكن",
     },
     tweaks: {
       fullscreen: "شاشة كاملة",

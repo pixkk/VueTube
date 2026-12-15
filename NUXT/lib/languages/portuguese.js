@@ -35,8 +35,6 @@ export default {
       custom: "Customizado",
       dark: "Escuro",
       black: "Preto",
-      darkmode: "Modo Escuro",
-      darkmodetagline: "Bravo Six, Escurecendo.",
     },
     tweaks: {
       fullscreen: "Ecrã completo",

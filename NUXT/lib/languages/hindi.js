@@ -41,8 +41,6 @@ export default {
       custom: "कस्टम",
       dark: "डार्क",
       black: "काला",
-      darkmode: "डार्क मोड",
-      darkmodetagline: "ब्रावो सिक्स, गोइंग डार्क।",
     },
     tweaks: {
       fullscreen: "फ़ुल स्क्रीन",

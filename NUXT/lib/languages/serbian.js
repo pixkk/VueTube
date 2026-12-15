@@ -41,8 +41,6 @@ export default {
       custom: "Personalizovano",
       dark: "Tamno",
       black: "Crno",
-      darkmode: "Tamni režim",
-      darkmodetagline: "Bravo šest, ide u mrak.",
     },
     tweaks: {
       fullscreen: "Pun ekran",

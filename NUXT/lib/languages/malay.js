@@ -66,8 +66,6 @@ export default {
       custom: "Tersuai",
       dark: "Gelap",
       black: "Hitam",
-      darkmode: "Mod Gelap",
-      darkmodetagline: "Lepaskan kuasa sisi gelap, Jedi muda.",
     },
     tweaks: {
       fullscreen: "Skrin Penuh",

@@ -65,8 +65,6 @@ export default {
       custom: "Egyéni",
       dark: "Sötét",
       black: "Fekete",
-      darkmode: "Sötét mód",
-      darkmodetagline: "Bravo Six, Going Dark.",
     },
     tweaks: {
       fullscreen: "Teljes képernyő",

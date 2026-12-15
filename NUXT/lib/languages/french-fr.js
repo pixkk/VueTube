@@ -40,8 +40,6 @@ export default {
       custom: "Personnalisé",
       dark: "Sombre",
       black: "Noir",
-      darkmode: "Mode Sombre",
-      darkmodetagline: "Ici Bravo Six, Silence Radio",
     },
     tweaks: {
       fullscreen: "Plein écran",

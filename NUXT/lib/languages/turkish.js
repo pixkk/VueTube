@@ -39,8 +39,6 @@ export default {
       custom: "Özel",
       dark: "Karanlık",
       black: "Siyah",
-      darkmode: "Karanlık Mod",
-      darkmodetagline: "Bravo Altı, Karanlık Oluyor.",
     },
     tweaks: {
       fullscreen: "Tam Ekran",

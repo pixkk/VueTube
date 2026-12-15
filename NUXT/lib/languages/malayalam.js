@@ -63,8 +63,6 @@ export default {
       custom: "ഇഷ്ട",
       dark: "ഇരുൾ",
       black: "കറുപ്പ്",
-      darkmode: "ഇരുൾ മട്ട്",
-      darkmodetagline: "നിങ്ങൾ ഇരുളിലേക്ക് പോകുന്നു.",
     },
     tweaks: {
       fullscreen: "മുഴുത്തിര",

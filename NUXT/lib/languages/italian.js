@@ -39,8 +39,6 @@ export default {
       custom: "Personalizzato",
       dark: "Scuro",
       black: "Nero",
-      darkmode: "Modalità scura",
-      darkmodetagline: "Giovane Jedi, benvenuto al lato oscuro.",
     },
     tweaks: {
       fullscreen: "Schermo Intero",

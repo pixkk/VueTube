@@ -35,8 +35,6 @@ export default {
       custom: "Персонализирана",
       dark: "Тъмна",
       black: "Черна",
-      darkmode: "Тъмен Режим",
-      darkmodetagline: "Браво Шест, Навлизаме В Мрака.",
     },
     tweaks: {
       fullscreen: "Цял Екран",

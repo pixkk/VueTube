@@ -65,8 +65,6 @@ export default {
       custom: "Po meri",
       dark: "Temen",
       black: "Črno",
-      darkmode: "Temen način",
-      darkmodetagline: "Bravo Six, Going Dark.",
     },
     tweaks: {
       fullscreen: "Celozaslonski način",

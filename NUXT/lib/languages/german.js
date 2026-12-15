@@ -39,8 +39,6 @@ export default {
       custom: "Individuell",
       dark: "Dunkel",
       black: "Schwarz",
-      darkmode: "Dunkler Modus",
-      darkmodetagline: "Bravo Sechs, Lichter aus.",
     },
     tweaks: {
       fullscreen: "Vollbild",

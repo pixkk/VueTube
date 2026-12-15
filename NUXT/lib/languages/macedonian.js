@@ -35,8 +35,6 @@ export default {
       custom: "Прилагоден",
       dark: "Темен",
       black: "Црн",
-      darkmode: "Темен Пежим",
-      darkmodetagline: "Браво Шес, Идеме Темно.",
     },
     tweaks: {
       fullscreen: "Цел Екран",

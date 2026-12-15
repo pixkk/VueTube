@@ -39,8 +39,6 @@ export default {
       custom: "Vlastné",
       dark: "Tmavé",
       black: "Čierne",
-      darkmode: "Tmavý režim",
-      darkmodetagline: "Bravo Six, Going Dark.",
     },
     tweaks: {
       fullscreen: "Celá obrazovka",

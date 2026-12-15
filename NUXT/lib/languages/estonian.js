@@ -39,8 +39,6 @@ export default {
       custom: "Kohandatav",
       dark: "Tume",
       black: "Must",
-      darkmode: "Tume teema",
-      darkmodetagline: "Bravo Six, Going Dark.",
     },
     tweaks: {
       fullscreen: "Täisekraan",

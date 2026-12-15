@@ -39,8 +39,6 @@ export default {
       custom: "Tùy chỉnh",
       dark: "Tối",
       black: "Đen",
-      darkmode: "Chế độ tối",
-      darkmodetagline: "Tắt đèn thôi",
     },
     tweaks: {
       fullscreen: "Toàn màn hình",

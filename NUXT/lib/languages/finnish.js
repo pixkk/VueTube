@@ -66,8 +66,6 @@ export default {
       custom: "Mukautettu",
       dark: "Tumma",
       black: "Musta",
-      darkmode: "Tumma tila",
-      darkmodetagline: "Tee VueTubesta tumma.",
     },
     tweaks: {
       fullscreen: "Koko näyttö",

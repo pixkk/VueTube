@@ -39,8 +39,6 @@ export default {
       custom: "Aangepast",
       dark: "Donker",
       black: "Zwart",
-      darkmode: "Donkere modus",
-      darkmodetagline: "Bravo Six, Going Dark."
     },
     tweaks: {
       fullscreen: "Volledig Scherm",

@@ -64,8 +64,6 @@ export default {
       custom: "Niestandardowy",
       dark: "Ciemny",
       black: "Czarny",
-      darkmode: "Tryb ciemny",
-      darkmodetagline: "Bravo Six, Going Dark.",
     },
     tweaks: {
       fullscreen: "Pełny Ekran",

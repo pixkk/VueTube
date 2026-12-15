@@ -61,8 +61,6 @@ export default {
       custom: "自定义",
       dark: "深色",
       black: "黑色",
-      darkmode: "黑暗模式",
-      darkmodetagline: "不要温和地走进那个良夜……",
     },
     tweaks: {
       fullscreen: "全屏",
