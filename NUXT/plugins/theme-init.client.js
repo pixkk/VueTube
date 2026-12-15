@@ -1,39 +1,50 @@
-import { toRaw } from 'vue'
+import { watch } from 'vue'
 
 export default defineNuxtPlugin({
   name: 'theme-init',
-  order: 100,
+  // The Vuetify plugin is async and parallel: without this the theme may not exist yet
+  dependsOn: ['vuetify:nuxt:client:plugin'],
   setup(nuxtApp) {
-    const vuetify = nuxtApp.vueApp.config.globalProperties.$vuetify
-    if (!vuetify?.theme) return
+    const theme = nuxtApp.$vuetify.theme
+    const { dark, light } = theme.themes.value
 
-    const theme = toRaw(vuetify.theme)
+    dark.colors.primary = localStorage.getItem('primaryDark') || dark.colors.primary
+    light.colors.primary = localStorage.getItem('primaryLight') || light.colors.primary
+    dark.colors.background = localStorage.getItem('backgroundDark') || dark.colors.background
+    light.colors.background = localStorage.getItem('backgroundLight') || light.colors.background
+    // Dark unless the user switched it off; a missing value keeps the configured default
+    theme.change(localStorage.getItem('darkTheme') === 'false' ? 'light' : 'dark')
 
-    const isDark = JSON.parse(localStorage.getItem('darkTheme')) === true
+    watch(
+      () => [
+        theme.name.value,
+        dark.colors.primary,
+        dark.colors.background,
+        light.colors.primary,
+        light.colors.background,
+      ],
+      ([name]) => {
+        const isDark = name === 'dark'
+        localStorage.setItem('darkTheme', isDark)
+        localStorage.setItem('primaryDark', dark.colors.primary)
+        localStorage.setItem('primaryLight', light.colors.primary)
+        localStorage.setItem('backgroundDark', dark.colors.background)
+        localStorage.setItem('backgroundLight', light.colors.background)
 
-    const nameRef = theme.global?.name ?? theme.name
-    if (nameRef && typeof nameRef === 'object' && 'value' in nameRef) {
-      nameRef.value = isDark ? 'dark' : 'light'
-    }
+        // Lists, cards and sheets are drawn in "surface": keep it the chosen background.
+        // Dialogs and menus use "popup" (see defaults in nuxt.config.js): a shade lighter, to stand out
+        for (const name of ['dark', 'light']) {
+          const colors = theme.themes.value[name].colors
+          colors.surface = colors.background
+          colors.popup = theme.computedThemes.value[name].colors['background-lighten-1']
+        }
 
-    const themes = theme.themes?.value ?? theme.themes
-    if (themes) {
-      if (localStorage.getItem('primaryDark'))
-        themes.dark.colors.primary = localStorage.getItem('primaryDark')
-      if (localStorage.getItem('primaryLight'))
-        themes.light.colors.primary = localStorage.getItem('primaryLight')
-      if (localStorage.getItem('backgroundDark'))
-        themes.dark.colors.background = localStorage.getItem('backgroundDark')
-      if (localStorage.getItem('backgroundLight'))
-        themes.light.colors.background = localStorage.getItem('backgroundLight')
-    }
-
-    const current = theme.current?.value?.colors ?? theme.current?.colors ?? {}
-    const backgroundColor = current.background || (isDark ? '#000000' : '#ffffff')
-
-    document.documentElement.style.backgroundColor = backgroundColor
-
-    nuxtApp.$vuetube?.navigationBar?.setTheme(backgroundColor, !isDark)
-    nuxtApp.$vuetube?.statusBar?.setTheme(backgroundColor, isDark)
+        const background = isDark ? dark.colors.background : light.colors.background
+        document.documentElement.style.backgroundColor = background
+        nuxtApp.$vuetube?.statusBar?.setTheme(background, isDark)
+        nuxtApp.$vuetube?.navigationBar?.setTheme(background, !isDark)
+      },
+      { immediate: true },
+    )
   },
 })

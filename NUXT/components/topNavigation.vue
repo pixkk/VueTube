@@ -1,7 +1,7 @@
 <template>
   <v-card style="display: flex" class="rounded-0 topNav background">
     <!-- opacity with vue 😉 -->
-    <!-- :style="{ background: $vuetify.theme.current.primary + '55' }" -->
+    <!-- :style="{ background: theme.global.current.value.colors.primary + '55' }" -->
     <img
       v-if="!search"
       src="/vuetube/icons/vuetube_light_icon.svg"
@@ -24,6 +24,7 @@
       elevation="0"
       v-if="search"
       icon
+      variant="text"
       class="mr-3 my-auto"
       @click="$emit('close-search')"
     >
@@ -38,8 +39,8 @@
       autofocus
       label="Search"
       style="margin-top: 7px"
-      :background-color="
-        theme.global.current.value.dark ? 'background lighten-1' : 'background darken-1'
+      :bg-color="
+        theme.global.current.value.dark ? 'background-lighten-1' : 'background-darken-1'
       "
       @update:modelValue="$emit('text-changed', text)"
       @keyup.enter="$emit('search-btn', text)"
@@ -51,6 +52,7 @@
       elevation="0"
       v-if="!search && $route.path.includes('/home')"
       icon
+      variant="text"
       tile
       class="ml-3 mr-1 my-auto fill-height"
       style="border-radius: 0.25rem !important"
@@ -62,6 +64,7 @@
       elevation="0"
       v-if="$route.name !== 'settings' && !$route.path.includes('/mods')"
       icon
+      variant="text"
       tile
       :loading="$store.state.search.loading"
       class="ml-3 my-auto fill-height"
@@ -74,6 +77,7 @@
       elevation="0"
       v-show="!search"
       icon
+      variant="text"
       tile
       class="ml-4 mr-2 my-auto fill-height rounded-xl"
       :style="$route.name == 'settings' ? 'transform: rotate(180deg)' : ''"
@@ -197,8 +201,8 @@ export default {
 <style scoped>
 .topNav {
   /* opacity with hex, wow 😉 */
-  /* background: linear-gradient(var(--v-background-base) -1000%, #00000000 1000%); */
-  /* box-shadow: inset 0 0 5rem var(--v-background-base) !important; */
+  /* background: linear-gradient(rgb(var(--v-theme-background)) -1000%, #00000000 1000%); */
+  /* box-shadow: inset 0 0 5rem rgb(var(--v-theme-background)) !important; */
   height: calc(4rem + env(safe-area-inset-top)) !important;
   padding-top: env(safe-area-inset-top) !important;
   box-shadow: none !important;
