@@ -281,22 +281,18 @@ const innertubeModule = {
     // TV client response: tvBrowseRenderer
     const tvBrowse = response.data.contents?.tvBrowseRenderer;
     if (tvBrowse) {
-      const sectionList = tvBrowse.content?.tvSurfaceContentRenderer?.content?.sectionListRenderer;
-      // const shelves = sectionList?.contents || [];
-      // final = shelves
-      //   .filter((s) => s.shelfRenderer?.content?.horizontalListRenderer)
-      //   .map((s) => ({
-      //     items: s.shelfRenderer.content.horizontalListRenderer.items
-      //       .filter((i) => i.tileRenderer?.contentType === "TILE_CONTENT_TYPE_VIDEO")
-      //       .map((i) => ({ tileRenderer: i.tileRenderer })),
-      //   }));
-      const shelves = sectionList?.contents || [];
-      // final = shelves[0].shelfRenderer.content.horizontalListRenderer.continuations[0].nextContinuationData.continuation
-      final = shelves[0].shelfRenderer.content.horizontalListRenderer.items.filter((i) =>
-        i.tileRenderer?.contentType === "TILE_CONTENT_TYPE_VIDEO")
-        .map((i) => ({ tileRenderer: i.tileRenderer }));
-      const continuations = shelves[0].shelfRenderer.content.horizontalListRenderer?.continuations || null;
-      return { continuations, contents: final };
+      const shelves = tvBrowse.content?.tvSurfaceContentRenderer?.content?.sectionListRenderer?.contents || [];
+      for (const shelf of shelves) {
+        const list = shelf.shelfRenderer?.content?.horizontalListRenderer;
+        const items = (list?.items || [])
+          .filter((i) => i.tileRenderer?.contentType === "TILE_CONTENT_TYPE_VIDEO")
+          .map((i) => ({ tileRenderer: i.tileRenderer }));
+        if (items.length) {
+          // Same shape as recommendContinuation: home.vue renders contents[0].items
+          return { continuations: list.continuations || [], contents: [{ items }] };
+        }
+      }
+      return { continuations: [], contents: [{ items: [] }] };
     }
 
     // Non-TV path (unchanged)
