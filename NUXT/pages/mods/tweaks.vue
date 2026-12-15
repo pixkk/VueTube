@@ -115,7 +115,7 @@
           (roundWatch = !roundWatch), $vuetube.haptics.hapticsImpactLight(1)
         "
       >
-        <div class="my-auto" :class="roundThumb ? 'text-primary' : ''">
+        <div class="my-auto" :class="roundWatch ? 'text-primary' : ''">
           {{ lang.roundwatchpagecomponents }}
         </div>
         <v-spacer />
@@ -132,6 +132,7 @@
         class="pr-8 pl-4 pt-3 pb-0 background"
         :max="4"
         step=".25"
+        thumb-label
         :class="
           roundTweak > 0 ? (theme.global.current.value.dark ? 'lighten-1' : 'darken-1') : ''
         "
@@ -146,10 +147,10 @@
           </div>
         </template>
 
-        <template #thumb-label="{ value }">
+        <template #thumb-label="{ modelValue }">
           <div
             class="pa-4 background"
-            :style="{ borderRadius: value * 3.5 + 'px !important' }"
+            :style="{ borderRadius: modelValue * 3.5 + 'px !important' }"
           ></div>
         </template>
       </v-slider>
@@ -177,10 +178,10 @@
           $store.state.tweaks.roundTweak > 0
             ? theme.global.current.value.dark
               ? launchTheme === 0
-                ? 'primary darken-4'
+                ? 'primary darken-2'
                 : 'background lighten-1'
               : launchTheme === 0
-              ? 'primary lighten-4'
+              ? 'primary lighten-2'
               : 'background darken-1'
             : 'background'
         "
@@ -210,10 +211,10 @@
           $store.state.tweaks.roundTweak > 0
             ? theme.global.current.value.dark
               ? launchTheme === 1
-                ? 'primary darken-4'
+                ? 'primary darken-2'
                 : 'background lighten-1'
               : launchTheme === 1
-              ? 'primary lighten-4'
+              ? 'primary lighten-2'
               : 'background darken-1'
             : 'background'
         "
@@ -247,10 +248,10 @@
           $store.state.tweaks.roundTweak > 0
             ? theme.global.current.value.dark
               ? launchIconTheme
-                ? 'primary darken-4'
+                ? 'primary darken-2'
                 : 'background lighten-1'
               : launchIconTheme
-              ? 'primary lighten-4'
+              ? 'primary lighten-2'
               : 'background darken-1'
             : 'background'
         "

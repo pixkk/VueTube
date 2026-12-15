@@ -4,7 +4,6 @@
     class="bottomNav background"
     ref="navRoot"
   >
-    <v-divider v-if="!$store.state.tweaks.roundTweak"/>
     <v-bottom-navigation
       :model-value="activeIndex"
       style="
@@ -28,60 +27,6 @@
         :value="i"
         variant="plain"
       >
-        <!--        <div-->
-        <!--          v-if="$store.state.tweaks.navigationIcons !== 0"-->
-        <!--          class="px-3"-->
-        <!--          style="padding: 6px 18px 6px 18px"-->
-        <!--          :style="{-->
-        <!--            color:-->
-        <!--              tabSelection == i-->
-        <!--                ? 'var(&#45;&#45;v-primary-base)'-->
-        <!--                : theme.global.current.value.dark-->
-        <!--                ? 'var(&#45;&#45;v-background-lighten4)'-->
-        <!--                : 'var(&#45;&#45;v-background-darken4)',-->
-        <!--          }"-->
-        <!--          :class="-->
-        <!--            tabSelection == i && $store.state.tweaks.navigationShift-->
-        <!--              ? theme.global.current.value.dark-->
-        <!--                ? 'tab primary text&#45;&#45;darken-4 '-->
-        <!--                : 'tab primary text&#45;&#45;lighten-4 '-->
-        <!--              : ''-->
-        <!--          "-->
-        <!--        >-->
-        <!--          <svg-->
-        <!--            v-if="$store.state.tweaks.navigationIcons === 1"-->
-        <!--            xmlns="http://www.w3.org/2000/svg"-->
-        <!--            fill="currentColor"-->
-        <!--            viewBox="0 0 50 50"-->
-        <!--            height="1.5rem"-->
-        <!--            width="1.5rem"-->
-        <!--            class="mt-1"-->
-        <!--          >-->
-        <!--            <use :href="`/${item.svg}.svg#main`" />-->
-        <!--          </svg>-->
-        <!--          <svg-->
-        <!--            v-if="$store.state.tweaks.navigationIcons === 2"-->
-        <!--            xmlns="http://www.w3.org/2000/svg"-->
-        <!--            fill="currentColor"-->
-        <!--            viewBox="0 0 21 21"-->
-        <!--            height="1.5rem"-->
-        <!--            width="1.5rem"-->
-        <!--            class="mt-1"-->
-        <!--          >-->
-        <!--            <use :href="`/${item.svg2}.svg#main`" />-->
-        <!--          </svg>-->
-        <!--          <svg-->
-        <!--            v-if="$store.state.tweaks.navigationIcons === 3"-->
-        <!--            xmlns="http://www.w3.org/2000/svg"-->
-        <!--            fill="currentColor"-->
-        <!--            viewBox="0 0 33 33"-->
-        <!--            height="1.5rem"-->
-        <!--            width="1.5rem"-->
-        <!--            class="mt-1"-->
-        <!--          >-->
-        <!--            <use :href="`/${item.svg3}.svg#main`" />-->
-        <!--          </svg>-->
-        <!--        </div>-->
         <v-icon
           v-if="$store.state.tweaks.navigationIcons === 0"
           :style="
@@ -97,13 +42,21 @@
               }
           "
           class="my-1"
-          :color="
-            activeIndex == i
-              ? 'primary'
-              : 'on-background'
-          "
+          color="primary"
           :icon="item.icon"
         />
+        <svg
+          v-else
+          xmlns="http://www.w3.org/2000/svg"
+          fill="currentColor"
+          :viewBox="['', '0 0 50 50', '0 0 21 21', '0 0 33 33'][$store.state.tweaks.navigationIcons]"
+          height="1.5rem"
+          width="1.5rem"
+          class="my-1"
+          style="color: rgb(var(--v-theme-primary))"
+        >
+          <use :href="`/${[item.svg, item.svg2, item.svg3][$store.state.tweaks.navigationIcons - 1]}.svg#main`" />
+        </svg>
         <span v-if="$store.state.tweaks.navigationText" v-text="item.name"/>
         <!-- + (activeIndex == i ? '' : '-outline') -->
       </v-btn>
@@ -244,7 +197,8 @@ export default {
   padding-right: env(safe-area-inset-right);
   /* the padding above sits under the system navigation bar: it must be
      opaque, or page content shows through behind the system buttons */
-  background: rgb(var(--v-theme-background));
+  background: rgb(var(--v-theme-background)) !important;
+  border-top: 1px solid var(--bar-divider-color);
   box-shadow: none !important;
   position: fixed;
   z-index: 100;

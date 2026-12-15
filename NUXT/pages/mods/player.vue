@@ -290,7 +290,7 @@
       "
     >
       <v-icon
-        class="pr-8 pl-4 py-12"
+        class="pr-8 pl-4 align-self-center"
         style="border-radius: 0rem !important; transition: all 0.2s ease"
         :style="{
           scale: removeCodecValue ? '1.1' : '1',
@@ -310,10 +310,6 @@
         "
         style="position: relative; width: 100%"
         :style="{
-          boxShadow:
-            $store.state.tweaks.roundTweak > 0
-              ? 'inset 1rem 0 1rem -1rem rgb(var(--v-theme-background))'
-              : '',
           borderRadius: `${$store.state.tweaks.roundTweak / 4}rem`,
         }"
       >
@@ -387,10 +383,10 @@
             $store.state.tweaks.roundTweak > 0
               ? theme.global.current.value.dark
                 ? loop
-                  ? 'primary darken-4'
+                  ? 'primary darken-2'
                   : 'background lighten-1'
                 : loop
-                ? 'primary lighten-4'
+                ? 'primary lighten-2'
                 : 'background darken-1'
               : 'background'
           "

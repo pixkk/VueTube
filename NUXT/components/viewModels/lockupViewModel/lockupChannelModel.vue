@@ -6,13 +6,13 @@
       <div style="font-size: 5vw; font-weight: bold;">
         {{ video.metadata.lockupMetadataViewModel.title.content }}
       </div>
-      <div style="font-size: 2.5vw; color: #666;">
+      <div style="font-size: 2.5vw; color: rgba(var(--v-theme-on-background), var(--v-medium-emphasis-opacity));">
         {{ this.parseBottom() }}
       </div>
       <div @click="
         $store.dispatch(
           'channel/fetchChannel',
-          $rendererUtils.getNavigationEndpoints(channelEndpoint())
+          $rendererUtils.getNavigationEndpoints(channelEndpoint)
         )
       ">
         <v-btn

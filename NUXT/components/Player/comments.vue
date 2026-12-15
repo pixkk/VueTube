@@ -11,6 +11,13 @@
           variant="flat"
           rounded="0"
           class="comment-renderer px-3 bg-background"
+          :class="
+            $store.state.tweaks.roundWatch && $store.state.tweaks.roundTweak > 0
+              ? theme.global.current.value.dark
+                ? 'lighten-1'
+                : 'darken-1'
+              : ''
+          "
           :style="{
             borderRadius: $store.state.tweaks.roundWatch
               ? `${$store.state.tweaks.roundTweak / 2}rem !important`
@@ -65,10 +72,14 @@
   </div>
 </template>
 <script>
+import {useTheme} from "vuetify";
 import MainCommentRenderer from "../Comments/mainCommentRenderer.vue";
 
 export default {
   components: {MainCommentRenderer},
+  setup() {
+    return { theme: useTheme() };
+  },
   props: {
     // { title, count } of the comments section
     comments: {

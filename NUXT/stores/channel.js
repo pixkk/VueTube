@@ -82,6 +82,9 @@ export const useChannelStore = defineStore("channel", {
           channelRequest = channelUrl;
         }
         this.setLoading(true);
+        this.channelData = null;
+        this.arrayWithContinuations = null;
+        this.title = null;
         channel = await $youtube.getChannel(channelRequest, "main");
 
         arrayWithContinuations = [];

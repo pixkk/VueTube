@@ -41,6 +41,14 @@ export default defineNuxtPlugin({
 
         const background = isDark ? dark.colors.background : light.colors.background
         document.documentElement.style.backgroundColor = background
+
+        const primary = isDark ? dark.colors.primary : light.colors.primary
+        const channels = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16))
+        const bg = channels(background)
+        const barDivider = '#' + channels(primary)
+          .map((c, i) => Math.round(bg[i] + (c - bg[i]) * 0.35).toString(16).padStart(2, '0'))
+          .join('')
+        document.documentElement.style.setProperty('--bar-divider-color', barDivider)
         nuxtApp.$vuetube?.statusBar?.setTheme(background, isDark)
         nuxtApp.$vuetube?.navigationBar?.setTheme(background, !isDark)
       },

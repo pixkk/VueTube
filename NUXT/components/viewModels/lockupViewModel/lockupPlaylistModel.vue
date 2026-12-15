@@ -1,6 +1,7 @@
 <template>
   <v-card
     class="entry videoRenderer background overflow-hidden"
+    :class="{ 'entry--row': !thumbnailAutoWidth }"
     :to="`/watch?v=${video.rendererContext?.commandContext.onTap.innertubeCommand.watchEndpoint?.videoId}&list=${video.rendererContext?.commandContext.onTap.innertubeCommand.watchEndpoint?.playlistId}`"
     :style="{
       borderRadius: roundThumb ? `${roundTweak / 2}rem` : '0',
@@ -177,6 +178,7 @@ export default {
 
 .entry {
   width: 100%; /* Prevent Loading Weirdness */
+  width: -webkit-fill-available; /* minus the side margins of the rounded style */
 }
 .videoRuntimeFloat {
   position: absolute;
@@ -233,7 +235,17 @@ export default {
   }
   .thumbnail-container {
     width: 50vh;
-    float: left;
+    flex-shrink: 0;
+  }
+  /* Thumbnail on the left, details stretched to its full height on the right */
+  .entry--row {
+    display: flex;
+  }
+  .entry--row #details {
+    flex-grow: 1;
+    min-width: 0;
+    justify-content: flex-end;
+    margin: 0 0 0 4px !important;
   }
   .thumbnail-container-auto-width {
     width: auto;

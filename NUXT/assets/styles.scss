@@ -45,7 +45,7 @@
   height: 36px;
 }
 
-.v-theme--light.v-btn.v-btn--icon {
+.v-theme--light.v-btn.v-btn--icon:not([class*="text-"]) {
   color: rgba(0, 0, 0, 0.54);
 }
 .v-img__img {
@@ -85,6 +85,13 @@
       background-color: rgb(var(--v-theme-#{$base}-darken-#{$i})) !important;
     }
   }
+}
+/* On-primary is for the base shade: a light shade needs dark text, a dark one light text */
+.primary:is(.lighten-1, .lighten-2, .lighten-3, .lighten-4, .lighten-5) {
+  color: rgb(var(--v-theme-primary-darken-4));
+}
+.primary:is(.darken-1, .darken-2, .darken-3, .darken-4) {
+  color: rgb(var(--v-theme-primary-lighten-4));
 }
 /* Secondary text: a shade of the background, away from it */
 @for $i from 1 through 5 {

@@ -25,6 +25,7 @@
       v-if="search"
       icon
       variant="text"
+      color="primary"
       class="mr-3 my-auto"
       @click="$emit('close-search')"
     >
@@ -39,9 +40,7 @@
       autofocus
       label="Search"
       style="margin-top: 7px"
-      :bg-color="
-        theme.global.current.value.dark ? 'background-lighten-1' : 'background-darken-1'
-      "
+      bg-color="background"
       @update:modelValue="$emit('text-changed', text)"
       @keyup.enter="$emit('search-btn', text)"
     />
@@ -53,6 +52,7 @@
       v-if="!search && $route.path.includes('/home')"
       icon
       variant="text"
+      color="primary"
       tile
       class="ml-3 mr-1 my-auto fill-height"
       style="border-radius: 0.25rem !important"
@@ -65,6 +65,7 @@
       v-if="$route.name !== 'settings' && !$route.path.includes('/mods')"
       icon
       variant="text"
+      color="primary"
       tile
       :loading="$store.state.search.loading"
       class="ml-3 my-auto fill-height"
@@ -78,6 +79,7 @@
       v-show="!search"
       icon
       variant="text"
+      color="primary"
       tile
       class="ml-4 mr-2 my-auto fill-height rounded-xl"
       :style="$route.name == 'settings' ? 'transform: rotate(180deg)' : ''"
@@ -208,6 +210,7 @@ export default {
   padding-left: env(safe-area-inset-left) !important;
   padding-right: env(safe-area-inset-right) !important;
   box-shadow: none !important;
+  border-bottom: 1px solid var(--bar-divider-color) !important;
   position: fixed;
   width: 100%;
   top: 0;

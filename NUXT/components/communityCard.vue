@@ -124,7 +124,11 @@ export default {
       let answers = [];
       let id = 0;
       this.backstageAttachment.backstageAttachment.pollRenderer.choices.forEach((choice) => {
-        answers.push({ value: choice.signinEndpoint.clickTrackingParams, text: choice.image ? "<style> .txt {display: flex!important;flex-direction: row!important;justify-content: space-evenly!important;align-items: center!important;}</style><img style='height: 10rem!important;' src=\"" + choice.image.thumbnails[choice.image.thumbnails.length-1].url + "\"/><span>" + choice.text.runs[0].text + "</span>" : "<span>"+choice.text.runs[0].text+"</span>", votes: 99});
+        answers.push({
+          value: choice.signinEndpoint.clickTrackingParams,
+          text: choice.text.runs[0].text,
+          image: choice.image?.thumbnails[choice.image.thumbnails.length - 1].url,
+        });
         id++;
       });
       return answers;

@@ -18,7 +18,7 @@
     flat
   >
     <v-card
-      class="d-flex flex-row elevation-0 w-100"
+      class="d-flex flex-row elevation-0 w-100 bg-transparent"
       :to="`/watch?v=${video.id}`"
     >
       <v-img

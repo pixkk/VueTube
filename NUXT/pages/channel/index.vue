@@ -1,11 +1,11 @@
 <!--TODO: PLEASE, OPIMIZE ME. DON'T USE PAGE SPECIFICATION. RELY ON LAYOUT-->
 <template>
   <div style="height: 100%;">
-    <div style="position: fixed; top: calc(4rem + env(safe-area-inset-top)); left: env(safe-area-inset-left); right: env(safe-area-inset-right); z-index: 999; background: white;">
+    <div style="position: fixed; top: calc(4rem + env(safe-area-inset-top)); left: env(safe-area-inset-left); right: env(safe-area-inset-right); z-index: 999; background: rgb(var(--v-theme-background)); border-bottom: 1px solid var(--bar-divider-color);">
       <v-tabs
         v-model="activeTab"
         mobile-breakpoint="0"
-        background-color="background"
+        bg-color="transparent"
         :color="theme.global.current.value.dark ? 'white' : 'black'"
       >
         <v-tab
@@ -19,7 +19,12 @@
     </div>
 
     <div style="padding-top: calc(3rem + env(safe-area-inset-top)); left: 0; right: 0; ">
-      <v-window v-model="activeTab">
+      <v-card v-if="isLoading">
+        <v-card-text>
+          <GeneralPage :isLoading="true" />
+        </v-card-text>
+      </v-card>
+      <v-window v-else v-model="activeTab">
         <v-window-item
           v-for="(tab, index) in tabs"
           :key="tab[0]"
@@ -74,12 +79,11 @@ export default {
   },
   components: {Shorts, About, Community, Videos, GeneralPage},
   mounted() {
-    this.isLoading = true;
+    this.openChannel();
   },
   data() {
     return {
       activeTab: 0,
-      isLoading: false,
       loadedContent: {},
       executedTabs: new Set(),
       channelData: this.$store.state.channel.channelData,
@@ -102,19 +106,30 @@ export default {
     tabs() {
       return this.$store.state.channel.arrayWithContinuations;
     },
+    isLoading() {
+      return !this.tabs?.length;
+    },
   },
   watch: {
     activeTab(newIndex) {
       console.log('Active tab changed to:', newIndex);
       this.loadTabContent(newIndex);
     },
-    tabs(newTabs) {
-      if (newTabs.length && !this.executedTabs.has(newTabs[0][1])) {
-        this.loadTabContent(0);
-      }
+    // Another channel was opened while this page stays mounted (same route)
+    tabs() {
+      this.openChannel();
     }
   },
   methods: {
+    // Start the channel from its first tab, dropping whatever the previous one loaded
+    openChannel() {
+      this.activeTab = 0;
+      this.executedTabs = new Set();
+      this.loadedContent = {};
+      this.tabTypes = {};
+      this.tabProps = {};
+      if (this.tabs?.length) this.loadTabContent(0);
+    },
     getDataChannel() {
       return this.$store.state.channel.channelData;
     },
@@ -123,6 +138,7 @@ export default {
     },
     loadTabContent(index) {
       console.log(index)
+      if (!this.tabs?.[index]) return;
       const token = this.tabs[index][1];
       // if (this.executedTabs.has(token)) return;
       if (this.executedTabs.has(token)) {
@@ -131,16 +147,16 @@ export default {
 
       this.executedTabs.add(token);
 
-      this.isLoading = true;
       if (token) {
         this.doSomethingWithToken(token, index);
       } else {
         this.doSomethingWhenTokenIsNull(index);
       }
-      this.isLoading = false;
     },
     async doSomethingWithToken(token, index) {
       let res = await this.$youtube.getChannelTab(this.$store.state.channel.channelRequest, token);
+      // Another channel was opened while this tab was loading
+      if (!this.executedTabs.has(token)) return;
       this.loadedContent[index] = res;
       if (res.frameworkUpdates) {
         this.channelData = this.$store.state.channel.channelData;

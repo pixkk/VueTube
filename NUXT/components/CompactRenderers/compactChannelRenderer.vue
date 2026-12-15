@@ -96,6 +96,7 @@ export default {
 <style scoped>
 .entry {
   width: 100%; /* Prevent Loading Weirdness */
+  width: -webkit-fill-available; /* minus the side margins of the rounded style */
 }
 
 .vid-title {
