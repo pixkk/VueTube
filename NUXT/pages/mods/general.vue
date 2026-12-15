@@ -55,7 +55,7 @@
         style="border-radius: 0rem !important; transition: all 0.2s ease"
         :style="{
           scale: watchTelemetry ? '1.1' : '1',
-          color: watchTelemetry ? 'var(--v-primary-base)' : '',
+          color: watchTelemetry ? 'rgb(var(--v-theme-primary))' : '',
         }"
       >
         {{
@@ -77,7 +77,7 @@
         :style="{
           boxShadow:
             $store.state.tweaks.roundTweak > 0
-              ? 'inset 1rem 0 1rem -1rem var(--v-background-base)'
+              ? 'inset 1rem 0 1rem -1rem rgb(var(--v-theme-background))'
               : '',
           borderRadius: `${$store.state.tweaks.roundTweak / 4}rem`,
         }"
@@ -136,7 +136,7 @@
         style="border-radius: 0rem !important; transition: all 0.2s ease"
         :style="{
           scale: '1.1',
-          color: 'var(--v-primary-base)',
+          color: 'rgb(var(--v-theme-primary))',
         }"
       >
         {{ "mdi-account-cancel" }}
@@ -154,7 +154,7 @@
         :style="{
           boxShadow:
             $store.state.tweaks.roundTweak > 0
-              ? 'inset 1rem 0 1rem -1rem var(--v-background-base)'
+              ? 'inset 1rem 0 1rem -1rem rgb(var(--v-theme-background))'
               : '',
           borderRadius: `${$store.state.tweaks.roundTweak / 4}rem`,
         }"
@@ -216,7 +216,7 @@
         style="border-radius: 0rem !important; transition: all 0.2s ease"
         :style="{
           scale: recommendationsFix ? '1.1' : '1',
-          color: recommendationsFix ? 'var(--v-primary-base)' : '',
+          color: recommendationsFix ? 'rgb(var(--v-theme-primary))' : '',
         }"
       >
         {{
@@ -238,7 +238,7 @@
         :style="{
           boxShadow:
             $store.state.tweaks.roundTweak > 0
-              ? 'inset 1rem 0 1rem -1rem var(--v-background-base)'
+              ? 'inset 1rem 0 1rem -1rem rgb(var(--v-theme-background))'
               : '',
           borderRadius: `${$store.state.tweaks.roundTweak / 4}rem`,
         }"
@@ -246,7 +246,7 @@
         <div class="mb-4">{{ "Recommendations fix" }}</div>
         <div
           class="background--text"
-          :class="$vuetify.theme.dark ? 'text--lighten-4' : 'text--darken-4'"
+          :class="theme.global.current.value.dark ? 'text--lighten-4' : 'text--darken-4'"
           style="font-size: 0.75rem; margin-top: -0.25rem !important"
         >
           {{ "Enable only if you have problems with recommendations loading." }}
@@ -267,7 +267,7 @@
       elevation="0"
           class="mx-4"
           color="background"
-          :class="$vuetify.theme.dark ? 'lighten-1' : 'darken-1'"
+          :class="theme.global.current.value.dark ? 'lighten-1' : 'darken-1'"
           style="text-transform: none !important; width: calc(100% - 2rem)"
           :style="{
             borderRadius: `${roundTweak / 4}rem`,
@@ -285,10 +285,10 @@
           borderRadius: `${roundTweak / 2}rem`,
         }"
       >
-        <v-card-title class="primary background--text"> Warning </v-card-title>
+        <v-card-title class="bg-primary"> Warning </v-card-title>
         <v-card-text
           class="background--text pt-6"
-          :class="$vuetify.theme.dark ? 'text--lighten-4' : 'text--darken-4'"
+          :class="theme.global.current.value.dark ? 'text--lighten-4' : 'text--darken-4'"
         >
           This will erase your watch history and reset personalized
           recommendations.
@@ -297,7 +297,7 @@
         <v-card-actions class="pa-none">
           <v-btn
       elevation="0"
-            text
+            variant="text"
             color="primary"
             :style="{
               borderRadius: `${roundTweak / 4}rem`,
@@ -308,11 +308,11 @@
           <v-spacer></v-spacer>
           <v-btn
       elevation="0"
-            text
+            variant="text"
             :color="
-              $vuetify.theme.dark
-                ? 'background lighten-4'
-                : 'background darken-4'
+              theme.global.current.value.dark
+                ? 'background-lighten-4'
+                : 'background-darken-4'
             "
             :style="{
               borderRadius: `${roundTweak / 4}rem`,
@@ -358,7 +358,7 @@
       <v-icon
         class="pr-8 pl-4 py-12"
         style="border-radius: 0rem !important; transition: all 0.2s ease"
-        :style="{ scale: '1.1', color: 'var(--v-primary-base)' }"
+        :style="{ scale: '1.1', color: 'rgb(var(--v-theme-primary))' }"
       >
         mdi-backup-restore
       </v-icon>
@@ -375,7 +375,7 @@
         :style="{
           boxShadow:
             $store.state.tweaks.roundTweak > 0
-              ? 'inset 1rem 0 1rem -1rem var(--v-background-base)'
+              ? 'inset 1rem 0 1rem -1rem rgb(var(--v-theme-background))'
               : '',
           borderRadius: `${$store.state.tweaks.roundTweak / 4}rem`,
         }"
@@ -475,7 +475,7 @@ section {
   opacity: 0.25;
   position: absolute;
   border-radius: 50%;
-  background: var(--v-primary-base);
+  background: rgb(var(--v-theme-primary));
   transition: all 0.25s ease;
 }
 .moved {

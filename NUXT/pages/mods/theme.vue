@@ -1,294 +1,278 @@
 <template>
   <client-only>
-    <div class="container-max-height d-flex flex-column">
-      <!-- ----Color Picker (global, for both)---- -->
-      <v-dialog
-        v-model="pickerState"
-        width="300"
-        content-class="background rounded-lg"
-      >
+    <div class="container-max-height pb-6">
+      <v-dialog v-model="pickerState" width="300" content-class="rounded-lg">
         <v-color-picker
-          v-model="$vuetify.theme.current[pickerMode]"
-          :class="theme.global.current.value.dark ? 'lighten-1' : 'darken-1'"
+          v-model="pickerColor"
+          :class="isDark ? 'bg-background-lighten-1' : 'bg-background-darken-1'"
           style="min-width: 100%"
-          class="background"
           hide-mode-switch
           dot-size="50"
-          mode="hexa"
+          mode="hex"
+          :modes="['hex']"
           elevation="0"
         />
       </v-dialog>
-      <!-- ----Primary Colors---- -->
-      <v-radio-group
-        v-model="$vuetify.theme.current.primary"
-        style="max-height: 2rem"
-      >
-        <div
-          class="px-6 d-flex flex-row no-wrap align-center"
-          style="max-width: 100%; overflow-x: auto"
-        >
-          <v-radio
-            v-for="color in theme.global.current.value.dark ? primaryDark : primaryLight"
-            :key="color"
-            color="background"
-            on-icon="mdi-check"
-            :light="theme.global.current.value.dark"
-            :dark="!theme.global.current.value.dark"
-            active-class="border-primary"
-            style="transition-duration: 0.3s"
-            :style="{
-              background: color,
-              border: '2px solid ' + color,
-            }"
-            class="mr-2 my-auto rounded-xl"
-            :value="color"
-          />
-          <!-- Custom Primary -->
-          <v-btn
-      elevation="0"
-            icon
-            class="background"
-            style="height: 1.75rem; width: 1.75rem"
-            :class="theme.global.current.value.dark ? 'lighten-2' : 'darken-2'"
-            @click="(pickerState = true), (pickerMode = 'primary')"
-          >
-            <v-icon>mdi-plus</v-icon>
-          </v-btn>
+
+      <!-- ----Background: picking one also picks light or dark mode---- -->
+      <div class="section-title px-4 pt-4">{{ lang.background }}</div>
+      <template v-for="group in backgroundGroups" :key="group.mode">
+        <div class="group-title px-4 mt-3" :class="secondaryText">
+          {{ group.title }}
         </div>
-      </v-radio-group>
-      <!-- ----Background Colors---- -->
-      <v-radio-group v-model="$vuetify.theme.current.background">
-        <div
-          class="d-flex flex-row px-2 no-wrap"
-          style="max-width: 100%; overflow-x: auto"
-        >
-          <div
-            v-for="background in theme.global.current.value.dark
-              ? backgroundsDark
-              : backgroundsLight"
-            :key="background.color"
-            class="text-center"
-            style="font-size: 0.75rem"
+        <div class="tiles px-2">
+          <button
+            v-for="tile in group.tiles"
+            :key="tile.name"
+            class="tile"
+            @click="selectBackground(group.mode, tile.color)"
           >
-            <v-radio
-              color="primary"
-              active-class="px-6 border-primary"
-              style="transition-duration: 0.3s"
-              :style="{
-                background: background.color,
-                border: '2px solid ' + background.color,
-                borderRadius: `${$store.state.tweaks.roundTweak / 3}rem`,
-              }"
-              class="py-4 px-4 ma-2"
-              :value="background.color"
-            />
-            {{ background.name }}
-          </div>
-          <div class="text-center" style="font-size: 0.75rem">
-            <v-radio
-              color="primary"
-              active-class="px-6 border-primary primary"
-              style="transition-duration: 0.3s"
-              :style="{
-                background: theme.global.current.value.dark
-                  ? 'var(--v-primary-darken4) !important'
-                  : 'var(--v-primary-lighten4) !important',
-                border: theme.global.current.value.dark
-                  ? '2px solid var(--v-primary-darken4)'
-                  : '2px solid var(--v-primary-lighten4)',
-                borderRadius: `${$store.state.tweaks.roundTweak / 3}rem`,
-              }"
-              class="pa-4 ma-2"
-              :value="theme.global.current.value.dark ? adaptiveDark : adaptiveLight"
-            />
-            {{ lang.adaptive }}
-          </div>
-          <div class="text-center" style="font-size: 0.75rem">
-            <!-- Custom Background -->
-            <v-btn
-      elevation="0"
-              icon
-              class="ma-2 background border-primary"
-              style="height: 3.75rem; width: 3.75rem"
-              :style="{
-                borderRadius: `${$store.state.tweaks.roundTweak / 3}rem`,
-              }"
-              :class="$vuetify.theme.dark ? 'lighten-2' : 'darken-2'"
-              @click="(pickerState = true), (pickerMode = 'background')"
+            <span
+              class="swatch"
+              :class="{ selected: group.mode === mode && sameColor(background, tile.color) }"
+              :style="{ background: tile.color, borderRadius: swatchRadius }"
             >
-              <v-icon>mdi-plus</v-icon>
-            </v-btn>
-            <br />
-            {{ lang.custom }}
-          </div>
+              <v-icon
+                v-if="group.mode === mode && sameColor(background, tile.color)"
+                :color="isDarkColor(tile.color) ? 'white' : 'black'"
+              >
+                mdi-check
+              </v-icon>
+            </span>
+            <span class="tile-label">{{ tile.name }}</span>
+          </button>
         </div>
-      </v-radio-group>
-      <!-- ----Mode Switch---- -->
-      <v-divider v-if="!$store.state.tweaks.roundTweak" />
-      <v-card
-        variant="flat"
-        class="d-flex flex-row mx-4 mb-4 pa-4 background"
-        :class="
-          $store.state.tweaks.roundTweak > 0
-            ? $vuetify.theme.dark
-              ? 'lighten-1'
-              : 'darken-1'
-            : ''
-        "
-        :style="{
-          borderRadius: `${$store.state.tweaks.roundTweak / 3}rem`,
-          padding: !$store.state.tweaks.roundTweak ? '2rem !important' : '',
-          margin: !$store.state.tweaks.roundTweak ? '0 !important' : '',
-        }"
-        @click="
-          ($vuetify.theme.dark = !$vuetify.theme.dark),
-            $vuetube.haptics.hapticsImpactLight(1)
-        "
-      >
-        <div class="my-auto">
-          <div>{{ lang.darkmode }}</div>
-          <div
-            class="background--text"
-            :class="$vuetify.theme.dark ? 'text--lighten-4' : 'text--darken-4'"
-            style="font-size: 0.75rem; margin-top: -0.25rem !important"
+      </template>
+      <div class="tiles px-2 mt-1">
+        <button class="tile" @click="openPicker('background')">
+          <span
+            class="swatch"
+            :class="isCustomBackground ? 'selected' : 'swatch--empty'"
+            :style="{
+              background: isCustomBackground ? background : '',
+              borderRadius: swatchRadius,
+            }"
           >
-            {{ lang.darkmodetagline }}
-          </div>
-        </div>
-        <v-spacer />
-        <v-switch
-          v-model="$vuetify.theme.dark"
-          style="pointer-events: none"
-          class="mt-2"
-          inset
-        />
-      </v-card>
+            <v-icon :color="isCustomBackground ? (isDark ? 'white' : 'black') : undefined">
+              {{ isCustomBackground ? "mdi-pencil" : "mdi-plus" }}
+            </v-icon>
+          </span>
+          <span class="tile-label">{{ lang.custom }}</span>
+        </button>
+      </div>
+
+      <!-- ----Accent: each mode keeps its own---- -->
+      <div class="section-title px-4 pt-6">{{ lang.accent }}</div>
+      <div class="group-title px-4 mt-1" :class="secondaryText">
+        {{ isDark ? lang.accentfordark : lang.accentforlight }}
+      </div>
+      <div class="d-flex flex-wrap ga-3 px-4 mt-3">
+        <button
+          v-for="color in isDark ? primaryDark : primaryLight"
+          :key="color"
+          class="accent"
+          :class="{ selected: sameColor(primary, color) }"
+          :style="{ background: color }"
+          @click="primary = color"
+        >
+          <v-icon v-if="sameColor(primary, color)" :color="isDarkColor(color) ? 'white' : 'black'">
+            mdi-check
+          </v-icon>
+        </button>
+        <button
+          class="accent"
+          :class="isCustomPrimary ? 'selected' : 'swatch--empty'"
+          :style="{ background: isCustomPrimary ? primary : '' }"
+          @click="openPicker('primary')"
+        >
+          <v-icon :color="isCustomPrimary ? (isDarkColor(primary) ? 'white' : 'black') : undefined">
+            {{ isCustomPrimary ? "mdi-pencil" : "mdi-plus" }}
+          </v-icon>
+        </button>
+      </div>
     </div>
   </client-only>
 </template>
 
 <script>
-import { useTheme } from 'vuetify'
+import { useTheme } from "vuetify";
 
 export default {
-
   setup() {
-    const theme = useTheme()
-
-    return {
-      theme
-    }
+    return { theme: useTheme() };
   },
   data() {
     return {
-      primaryLight: [
-        "#6b0406",
-        "#E57373",
-        "#34495E",
-        "#6e0ba3",
-        "#016a49",
-        "#8b5f37",
-      ],
-      primaryDark: [
-        "#dc2626",
-        "#FFBBFF",
-        "#AAAFFF",
-        "#AAFFFF",
-        "#7CD6AF",
-        "#FEC89B",
-      ],
-      backgroundsDark: [
-        { name: this.$lang("mods").theme.dark, color: "#181818" },
-        { name: "Warm", color: "#1c1917" },
-        { name: this.$lang("mods").theme.black, color: "#000000" },
-      ],
-      backgroundsLight: [
-        { name: this.$lang("mods").theme.normal, color: "#ffffff" },
-        { name: "Cold", color: "#e2e8f0" },
-        { name: "Warm", color: "#e7e5e4" },
-      ],
-      adaptiveLight: "",
-      adaptiveDark: "",
+      primaryLight: ["#6b0406", "#E57373", "#34495E", "#6e0ba3", "#016a49", "#8b5f37"],
+      primaryDark: ["#dc2626", "#FFBBFF", "#AAAFFF", "#AAFFFF", "#7CD6AF", "#FEC89B"],
       pickerState: false,
-      pickerMode: "bg",
-      lang: {},
+      pickerMode: "primary",
+      lang: this.$lang("mods").theme,
     };
   },
-  watch: {
-    // also triggers background and primary watcher, unless primary colors match
-    "$vuetify.theme.dark"(value) {
-      localStorage.setItem("darkTheme", value);
+  computed: {
+    mode() {
+      return this.theme.name.value;
     },
-    "$vuetify.theme.current.background"(value) {
-      this.$vuetify.theme.dark
-        ? localStorage.setItem("backgroundDark", value)
-        : localStorage.setItem("backgroundLight", value);
-      document.documentElement.style.backgroundColor = value;
-      this.$vuetube.statusBar.setTheme(value, this.$vuetify.theme.dark);
-      this.$vuetube.navigationBar.setTheme(value, !this.$vuetify.theme.dark);
-      // WIP: luma-based light-dark auto-switching
-      // let bg = this.$vuetify.theme.current.background;
-      // console.log(this.$vuetube.hexToRgb(bg));
-      // let luma =
-      //   0.2126 * this.$vuetube.hexToRgb(bg).r +
-      //   0.7152 * this.$vuetube.hexToRgb(bg).g +
-      //   0.0722 * this.$vuetube.hexToRgb(bg).b;
-      // if (luma < 40) {
-      //   this.$vuetify.theme.dark = true;
-      //   this.vuetify.theme.current.background = bg;
-      // }
+    isDark() {
+      return this.theme.current.value.dark;
     },
-    "$vuetify.theme.current.primary"(value) {
-      if (value != undefined) {
-        this.$vuetify.theme.dark
-          ? localStorage.setItem("primaryDark", value)
-          : localStorage.setItem("primaryLight", value);
-        let tempD = this.adaptiveDark;
-        let tempL = this.adaptiveLight;
-        this.adapt();
-        if (this.$vuetify.theme.current.background === tempD)
-          this.$vuetify.theme.current.background = this.adaptiveDark;
-        if (this.$vuetify.theme.current.background === tempL)
-          this.$vuetify.theme.current.background = this.adaptiveLight;
-      }
+    // The active theme's own colors; theme.current also holds generated variations and is read-only
+    colors() {
+      return this.theme.themes.value[this.mode].colors;
     },
-  },
-  mounted() {
-    this.lang = this.$lang("mods").theme;
-    if (this.lang.cold) this.backgroundsLight[1].name = this.lang.cold;
-    if (this.lang.warm) {
-      this.backgroundsDark[1].name = this.lang.warm;
-      this.backgroundsLight[2].name = this.lang.warm;
-    }
-  },
-  beforeMount() {
-    this.adapt();
+    background() {
+      return this.colors.background;
+    },
+    primary: {
+      get() {
+        return this.colors.primary;
+      },
+      set(value) {
+        if (!value) return;
+        // An adaptive background follows the new accent color
+        const followsAccent = this.sameColor(this.background, this.adaptive(this.mode));
+        this.colors.primary = value;
+        if (followsAccent) this.colors.background = this.adaptive(this.mode);
+      },
+    },
+    backgroundGroups() {
+      return [
+        {
+          mode: "light",
+          title: this.lang.lightthemes,
+          tiles: [
+            { name: this.lang.normal, color: "#ffffff" },
+            { name: this.lang.cold, color: "#e2e8f0" },
+            { name: this.lang.warm, color: "#e7e5e4" },
+            { name: this.lang.adaptive, color: this.adaptive("light") },
+          ],
+        },
+        {
+          mode: "dark",
+          title: this.lang.darkthemes,
+          tiles: [
+            { name: this.lang.dark, color: "#181818" },
+            { name: this.lang.warm, color: "#1c1917" },
+            { name: this.lang.black, color: "#000000" },
+            { name: this.lang.adaptive, color: this.adaptive("dark") },
+          ],
+        },
+      ];
+    },
+    isCustomBackground() {
+      const group = this.backgroundGroups.find((g) => g.mode === this.mode);
+      return !group.tiles.some((tile) => this.sameColor(tile.color, this.background));
+    },
+    isCustomPrimary() {
+      const palette = this.isDark ? this.primaryDark : this.primaryLight;
+      return !palette.some((color) => this.sameColor(color, this.primary));
+    },
+    secondaryText() {
+      return this.isDark ? "text-background-lighten-4" : "text-background-darken-4";
+    },
+    swatchRadius() {
+      return `${Math.max(this.$store.state.tweaks.roundTweak, 2) / 3}rem`;
+    },
+    pickerColor: {
+      get() {
+        return this.pickerMode === "primary" ? this.primary : this.background;
+      },
+      set(value) {
+        if (!value) return;
+        if (this.pickerMode === "primary") this.primary = value;
+        else this.selectBackground(this.isDarkColor(value) ? "dark" : "light", value);
+      },
+    },
   },
   methods: {
-    adapt() {
-      let hexD = getComputedStyle(document.documentElement).getPropertyValue(
-        "--v-primary-darken4"
-      );
-      let hexL = getComputedStyle(document.documentElement).getPropertyValue(
-        "--v-primary-lighten4"
-      );
-      // the menace above returns a hex string with A SPACE " " in front of it, that's why substring(1)
-      // the SPACE " " is stored as part of the CSS variable itself to be used for chaining
-      this.adaptiveDark = hexD.substring(1).toUpperCase();
-      this.adaptiveLight = hexL.substring(1).toUpperCase();
-      setTimeout(() => {
-        if (
-          this.$vuetify.theme.current.background ==
-          hexD.substring(1).toUpperCase()
-        )
-          this.$vuetify.theme.current.background = this.adaptiveDark;
-        if (
-          this.$vuetify.theme.current.background ==
-          hexL.substring(1).toUpperCase()
-        )
-          this.$vuetify.theme.current.background = this.adaptiveLight;
-      }, 0);
+    // Background generated from the accent color of the given mode
+    adaptive(mode) {
+      return this.theme.computedThemes.value[mode].colors[
+        mode === "dark" ? "primary-darken-4" : "primary-lighten-4"
+      ];
+    },
+    selectBackground(mode, color) {
+      this.theme.themes.value[mode].colors.background = color;
+      if (mode !== this.mode) this.theme.change(mode);
+      this.$vuetube.haptics.hapticsImpactLight(1);
+    },
+    openPicker(mode) {
+      this.pickerMode = mode;
+      this.pickerState = true;
+    },
+    sameColor(a, b) {
+      return a?.toLowerCase() === b?.toLowerCase();
+    },
+    isDarkColor(hex) {
+      const rgb = parseInt(hex.slice(1, 7), 16);
+      return 0.299 * (rgb >> 16) + 0.587 * ((rgb >> 8) & 255) + 0.114 * (rgb & 255) < 128;
     },
   },
 };
 </script>
+
+<style scoped>
+.section-title {
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.group-title {
+  font-size: 0.75rem;
+}
+
+.tiles {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 25%;
+  padding: 0.5rem;
+  font-size: 0.75rem;
+}
+
+.swatch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  aspect-ratio: 1;
+  border: 2px solid rgba(var(--v-border-color), 0.2);
+  transition: border-color 0.2s;
+}
+
+.tile-label {
+  margin-top: 0.35rem;
+  text-align: center;
+}
+
+.accent {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 50%;
+  border: 2px solid rgba(var(--v-border-color), 0.2);
+}
+
+.selected {
+  border: 3px solid rgb(var(--v-theme-primary));
+}
+
+.accent.selected {
+  border-color: transparent;
+  outline: 2px solid rgb(var(--v-theme-on-background));
+  outline-offset: 2px;
+}
+
+.swatch--empty {
+  border-style: dashed;
+  border-color: rgba(var(--v-border-color), 0.4);
+}
+</style>

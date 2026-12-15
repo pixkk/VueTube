@@ -13,7 +13,7 @@
         position: relative;
         height: 100%;
       "
-      class="transparent nav"
+      class="bg-transparent nav"
       :shift="$store.state.tweaks.navigationShift"
 
     >
@@ -116,7 +116,7 @@
       ></div>
       <!-- <v-btn
       elevation="0"
-        text
+        variant="text"
         class="navButton mr-2 fill-height"
         color="white"
         @click="searchBtn()"
@@ -228,7 +228,7 @@ export default {
   width: 3.25rem;
   position: absolute;
   transition: transform 0.15s ease-in-out, scale 0.1s ease;
-  background-color: var(--v-primary-base);
+  background-color: rgb(var(--v-theme-primary));
   padding: 0.1em 0.5em 0.1em 0.5em;
   border-radius: 2rem;
   opacity: 0.25;
@@ -237,12 +237,12 @@ export default {
 }
 
 .bottomNav {
-  /* box-shadow: inset 0 0 10rem var(--v-background-base) !important; */
+  /* box-shadow: inset 0 0 10rem rgb(var(--v-theme-background)) !important; */
   height: calc(4rem + env(safe-area-inset-bottom)) !important;
   padding-bottom: env(safe-area-inset-bottom) !important;
   /* the padding above sits under the system navigation bar: it must be
      opaque, or page content shows through behind the system buttons */
-  background: rgb(var(--v-theme-surface));
+  background: rgb(var(--v-theme-background));
   box-shadow: none !important;
   position: fixed;
   z-index: 100;

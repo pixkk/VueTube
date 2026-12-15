@@ -2,7 +2,7 @@
   <v-btn
       elevation="0"
     v-ripple
-    text
+    variant="text"
     class="background d-flex flex-row overflow-hidden mb-4 mx-7 mainCard px-0"
     to="/playlist"
     style="height: 6rem !important"
@@ -55,7 +55,7 @@
     <div class="d-flex flex-column">
       <!-- <v-btn
       elevation="0"
-        text
+        variant="text"
         tile
         elevation="0"
         class="flex-grow-1"
@@ -65,7 +65,7 @@
       </v-btn>
       <v-btn
       elevation="0"
-        text
+        variant="text"
         tile
         elevation="0"
         class="flex-grow-1"

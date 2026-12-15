@@ -90,7 +90,7 @@
           (roundThumb = !roundThumb), $vuetube.haptics.hapticsImpactLight(1)
         "
       >
-        <div class="my-auto" :class="roundThumb ? 'primary--text' : ''">
+        <div class="my-auto" :class="roundThumb ? 'text-primary' : ''">
           {{ lang.roundthumbnails }}
         </div>
         <v-spacer />
@@ -115,7 +115,7 @@
           (roundWatch = !roundWatch), $vuetube.haptics.hapticsImpactLight(1)
         "
       >
-        <div class="my-auto" :class="roundThumb ? 'primary--text' : ''">
+        <div class="my-auto" :class="roundThumb ? 'text-primary' : ''">
           {{ lang.roundwatchpagecomponents }}
         </div>
         <v-spacer />
@@ -193,7 +193,7 @@
           style="transition: transform 0.25s; width: 3rem; height: 3rem"
           :style="{
             transform: launchTheme === 0 ? 'scale(1.5)' : '',
-            color: launchTheme === 0 ? $vuetify.theme.current.primary : '',
+            color: launchTheme === 0 ? theme.global.current.value.colors.primary : '',
           }"
         >
           mdi-align-horizontal-center
@@ -230,7 +230,7 @@
           style="transition: transform 0.25s; width: 3rem; height: 3rem"
           :style="{
             transform: launchTheme === 1 ? 'scale(1.5)' : '',
-            color: launchTheme === 1 ? $vuetify.theme.current.primary : '',
+            color: launchTheme === 1 ? theme.global.current.value.colors.primary : '',
           }"
         >
           mdi-align-vertical-distribute
@@ -245,7 +245,7 @@
         style="width: calc(100% / 3) !important"
         :class="
           $store.state.tweaks.roundTweak > 0
-            ? $vuetify.theme.dark
+            ? theme.global.current.value.dark
               ? launchIconTheme
                 ? 'primary darken-4'
                 : 'background lighten-1'
@@ -269,7 +269,7 @@
           style="transition: scale 0.25s; border-radius: 0 !important"
           :style="{
             scale: launchIconTheme ? 1.25 : 1,
-            color: launchIconTheme ? $vuetify.theme.current.primary : '',
+            color: launchIconTheme ? theme.global.current.value.colors.primary : '',
           }"
         >
           <g>
@@ -303,7 +303,7 @@
         variant="flat"
         class="mb-1 px-4 py-2 d-flex flex-row background"
         :class="
-          roundTweak > 0 ? ($vuetify.theme.dark ? 'lighten-1' : 'darken-1') : ''
+          roundTweak > 0 ? (theme.global.current.value.dark ? 'lighten-1' : 'darken-1') : ''
         "
         :style="{
           borderRadius: `${roundTweak / 12}rem`,
@@ -313,7 +313,7 @@
             $vuetube.haptics.hapticsImpactLight(1)
         "
       >
-        <div class="my-auto" :class="navigationShift ? 'primary--text' : ''">
+        <div class="my-auto" :class="navigationShift ? 'text-primary' : ''">
           {{ lang.shift }}
         </div>
         <v-spacer />
@@ -329,7 +329,7 @@
         variant="flat"
         class="mb-1 px-4 py-2 d-flex flex-row background"
         :class="
-          roundTweak > 0 ? ($vuetify.theme.dark ? 'lighten-1' : 'darken-1') : ''
+          roundTweak > 0 ? (theme.global.current.value.dark ? 'lighten-1' : 'darken-1') : ''
         "
         :style="{
           borderRadius: `${roundTweak / 12}rem`,
@@ -339,7 +339,7 @@
             $vuetube.haptics.hapticsImpactLight(1)
         "
       >
-        <div class="my-auto" :class="navigationText ? 'primary--text' : ''">
+        <div class="my-auto" :class="navigationText ? 'text-primary' : ''">
           {{ lang.showlabels }}
         </div>
         <v-spacer />
@@ -357,14 +357,14 @@
           class="mr-1 pa-4 d-flex flex-row align-center background"
           :class="
             roundTweak > 0
-              ? $vuetify.theme.dark
+              ? theme.global.current.value.dark
                 ? 'lighten-1'
                 : 'darken-1'
               : ''
           "
           style="width: 100%"
           :style="{
-            color: navigationIcons === 0 ? 'var(--v-primary-base)' : '',
+            color: navigationIcons === 0 ? 'rgb(var(--v-theme-primary))' : '',
             borderRadius: `${roundTweak / 12}rem`,
           }"
           @click="(navigationIcons = 0), $vuetube.haptics.hapticsImpactLight(1)"
@@ -372,19 +372,19 @@
           <div>{{ lang.mdi }}</div>
           <v-spacer></v-spacer>
           <v-icon
-            :class="navigationIcons === 0 ? 'primary--text' : ''"
+            :class="navigationIcons === 0 ? 'text-primary' : ''"
             class="ma-1"
           >
             mdi-home
           </v-icon>
           <v-icon
-            :class="navigationIcons === 0 ? 'primary--text' : ''"
+            :class="navigationIcons === 0 ? 'text-primary' : ''"
             class="ma-1"
           >
             mdi-youtube-subscription
           </v-icon>
           <v-icon
-            :class="navigationIcons === 0 ? 'primary--text' : ''"
+            :class="navigationIcons === 0 ? 'text-primary' : ''"
             class="ma-1"
           >
             mdi-view-list
@@ -395,14 +395,14 @@
           class="pa-4 d-flex flex-row align-center background"
           :class="
             roundTweak > 0
-              ? $vuetify.theme.dark
+              ? theme.global.current.value.dark
                 ? 'lighten-1'
                 : 'darken-1'
               : ''
           "
           style="width: 100%"
           :style="{
-            color: navigationIcons === 1 ? 'var(--v-primary-base)' : '',
+            color: navigationIcons === 1 ? 'rgb(var(--v-theme-primary))' : '',
             borderRadius: `${roundTweak / 12}rem`,
           }"
           @click="
@@ -451,14 +451,14 @@
           class="mr-1 pa-4 d-flex flex-row align-center background"
           :class="
             roundTweak > 0
-              ? $vuetify.theme.dark
+              ? theme.global.current.value.dark
                 ? 'lighten-1'
                 : 'darken-1'
               : ''
           "
           style="width: 100%"
           :style="{
-            color: navigationIcons === 2 ? 'var(--v-primary-base)' : '',
+            color: navigationIcons === 2 ? 'rgb(var(--v-theme-primary))' : '',
             borderRadius: `${roundTweak / 12}rem`,
           }"
           @click="
@@ -505,14 +505,14 @@
           class="pa-4 d-flex flex-row align-center background"
           :class="
             roundTweak > 0
-              ? $vuetify.theme.dark
+              ? theme.global.current.value.dark
                 ? 'lighten-1'
                 : 'darken-1'
               : ''
           "
           style="width: 100%"
           :style="{
-            color: navigationIcons === 3 ? 'var(--v-primary-base)' : '',
+            color: navigationIcons === 3 ? 'rgb(var(--v-theme-primary))' : '',
             borderRadius: `${roundTweak / 12}rem`,
           }"
           @click="

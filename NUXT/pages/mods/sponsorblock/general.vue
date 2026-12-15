@@ -42,7 +42,7 @@
         style="border-radius: 0rem !important; transition: all 0.2s ease"
         :style="{
           scale: sponsorBlockIntegration ? '1.1' : '1',
-          color: sponsorBlockIntegration ? 'var(--v-primary-base)' : '',
+          color: sponsorBlockIntegration ? 'rgb(var(--v-theme-primary))' : '',
         }"
       >
         {{
@@ -64,7 +64,7 @@
         :style="{
           boxShadow:
             $store.state.tweaks.roundTweak > 0
-              ? 'inset 1rem 0 1rem -1rem var(--v-background-base)'
+              ? 'inset 1rem 0 1rem -1rem rgb(var(--v-theme-background))'
               : '',
           borderRadius: `${$store.state.tweaks.roundTweak / 4}rem`,
         }"
@@ -147,7 +147,7 @@ section {
   opacity: 0.25;
   position: absolute;
   border-radius: 50%;
-  background: var(--v-primary-base);
+  background: rgb(var(--v-theme-primary));
   transition: all 0.25s ease;
 }
 .moved {

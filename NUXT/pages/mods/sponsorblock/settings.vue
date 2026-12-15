@@ -12,7 +12,7 @@
     >
       <v-btn
       elevation="0"
-        text
+        variant="text"
         class="entry text-left setting-btn no-spacing"
         :to="item.to"
         :disabled="item.disabled"

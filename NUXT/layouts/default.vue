@@ -332,10 +332,10 @@ export default {
   ) !important;
 }
 .background-opaque {
-  background: linear-gradient(var(--v-background-base) -1000%, #00000000 1000%);
+  background: linear-gradient(rgb(var(--v-theme-background)) -1000%, #00000000 1000%);
 }
 .border-primary {
-  border: 2px solid var(--v-primary-base) !important;
+  border: 2px solid rgb(var(--v-theme-primary)) !important;
 }
 .glassy {
   backdrop-filter: blur(20px);

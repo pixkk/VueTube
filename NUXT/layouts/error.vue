@@ -4,7 +4,7 @@
       <v-icon size="100">mdi-heart-broken</v-icon>
       <h1>Something went wrong</h1>
       <v-btn
-      elevation="0" rounded to="/" color="primary darken-2"><v-icon>mdi-restart</v-icon>Restart</v-btn>
+      elevation="0" rounded to="/" color="primary-darken-2"><v-icon>mdi-restart</v-icon>Restart</v-btn>
       <v-btn
       elevation="0" rounded @click="exit"><v-icon>mdi-close</v-icon>Exit</v-btn>
 

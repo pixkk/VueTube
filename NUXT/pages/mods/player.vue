@@ -21,8 +21,8 @@
         class="mx-4 mt-2 mb-8 background"
         :style="{
           border: preload
-            ? `2.1px solid var(--v-primary-base) !important`
-            : '2.1px solid var(--v-background-base)',
+            ? `2.1px solid rgb(var(--v-theme-primary)) !important`
+            : '2.1px solid rgb(var(--v-theme-background))',
           borderRadius: `${$store.state.tweaks.roundTweak / 1.9}rem`,
         }"
       >
@@ -44,7 +44,7 @@
           <div class="pr-4">
             <div style="font-size: 0.75rem">
               Pre-buffer video data before playback to avoid buffering pauses.
-              <b class="primary--text">
+              <b class="text-primary">
                 (can be data intensive at high quality presets)
               </b>
             </div>
@@ -63,7 +63,7 @@
             >
               The video will start playing after this much of the video is
               loaded.
-              <b class="red--text">(doesn't work yet)</b>
+              <b class="text-red">(doesn't work yet)</b>
             </div>
           </div>
           <v-switch
@@ -226,7 +226,7 @@
           class="pa-4 d-flex flex-row justify-space-between background"
           :class="
             $store.state.tweaks.roundTweak > 0
-              ? $vuetify.theme.dark
+              ? theme.global.current.value.dark
                 ? 'lighten-1'
                 : 'darken-1'
               : ''
@@ -244,8 +244,8 @@
             }"
             slider-size="0"
           >
-            <v-tab active-class="primary darken-4">OGG OPUS</v-tab>
-            <v-tab active-class="primary darken-4">MP4 MP4a</v-tab>
+            <v-tab selected-class="bg-primary-darken-4">OGG OPUS</v-tab>
+            <v-tab selected-class="bg-primary-darken-4">MP4 MP4a</v-tab>
           </div>
           <div class="d-flex flex-column align-end">
             <div>
@@ -254,7 +254,7 @@
             <div
               class="background--text"
               :class="
-                $vuetify.theme.dark ? 'text--lighten-4' : 'text--darken-4'
+                theme.global.current.value.dark ? 'text--lighten-4' : 'text--darken-4'
               "
               style="font-size: 0.75rem"
             >
@@ -274,7 +274,7 @@
       style="overflow: hidden; position: relative"
       :class="
         $store.state.tweaks.roundTweak > 0
-          ? $vuetify.theme.dark
+          ? theme.global.current.value.dark
             ? 'lighten-1'
             : 'darken-1'
           : ''
@@ -294,7 +294,7 @@
         style="border-radius: 0rem !important; transition: all 0.2s ease"
         :style="{
           scale: removeCodecValue ? '1.1' : '1',
-          color: removeCodecValue ? 'var(--v-primary-base)' : '',
+          color: removeCodecValue ? 'rgb(var(--v-theme-primary))' : '',
         }"
       >
         mdi-video-outline
@@ -303,7 +303,7 @@
         class="my-auto pa-4 ml-n4 background"
         :class="
           $store.state.tweaks.roundTweak > 0
-            ? $vuetify.theme.dark
+            ? theme.global.current.value.dark
               ? 'lighten-1'
               : 'darken-1'
             : ''
@@ -312,7 +312,7 @@
         :style="{
           boxShadow:
             $store.state.tweaks.roundTweak > 0
-              ? 'inset 1rem 0 1rem -1rem var(--v-background-base)'
+              ? 'inset 1rem 0 1rem -1rem rgb(var(--v-theme-background))'
               : '',
           borderRadius: `${$store.state.tweaks.roundTweak / 4}rem`,
         }"
@@ -359,7 +359,7 @@
           style="width: calc(100% / 4) !important"
           :class="
             $store.state.tweaks.roundTweak > 0
-              ? $vuetify.theme.dark
+              ? theme.global.current.value.dark
                 ? 'lighten-1'
                 : 'darken-1'
               : 'background'
@@ -370,12 +370,12 @@
         >
           <v-icon
             class="background--text"
-            :class="$vuetify.theme.dark ? 'text--lighten-4' : 'text--darken-4'"
+            :class="theme.global.current.value.dark ? 'text--lighten-4' : 'text--darken-4'"
             >{{ toggl.icon }}</v-icon
           >
           <span
             class="background--text mt-1"
-            :class="$vuetify.theme.dark ? 'text--lighten-4' : 'text--darken-4'"
+            :class="theme.global.current.value.dark ? 'text--lighten-4' : 'text--darken-4'"
             >{{ toggl.name }}</span
           >
         </v-card>
@@ -385,7 +385,7 @@
           style="width: calc(100% / 4) !important"
           :class="
             $store.state.tweaks.roundTweak > 0
-              ? $vuetify.theme.dark
+              ? theme.global.current.value.dark
                 ? loop
                   ? 'primary darken-4'
                   : 'background lighten-1'

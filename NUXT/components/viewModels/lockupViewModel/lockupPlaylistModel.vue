@@ -81,7 +81,7 @@
 <script>
 import baseVideoRenderer from "~/components/UtilRenderers/baseVideoRenderer.vue";
 import {fixUrl} from "../../../lib/utils";
-import {useTheme} from "vuetify/framework";
+import {useTheme} from "vuetify";
 export default {
   props: ["video"],
 

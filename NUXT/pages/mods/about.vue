@@ -38,7 +38,7 @@
       variant="flat"
       class="obj"
       :class="
-        $vuetify.theme.current.dark ? 'background lighten-1' : 'background darken-1'
+        theme.global.current.value.dark ? 'background lighten-1' : 'background darken-1'
       "
       :style="{ borderRadius: `${roundTweak / 2}rem` }"
     >
@@ -74,7 +74,7 @@
         depressed
         class="action flex-grow-1"
         :class="
-          $vuetify.theme.current.dark ? 'background lighten-1' : 'background darken-1'
+          theme.global.current.value.dark ? 'background lighten-1' : 'background darken-1'
         "
         :style="{ borderRadius: `${roundTweak / 2}rem` }"
         @click="openExternal('https://github.com/pixkk/VueTube')"
@@ -87,7 +87,7 @@
         depressed
         class="action flex-grow-1 ml-4"
         :class="
-          $vuetify.theme.current.dark ? 'background lighten-1' : 'background darken-1'
+          theme.global.current.value.dark ? 'background lighten-1' : 'background darken-1'
         "
         :style="{ borderRadius: `${roundTweak / 2}rem` }"
         @click="openExternal('https://discord.gg/7P8KJrdd5W')"

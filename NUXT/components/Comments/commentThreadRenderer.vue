@@ -76,12 +76,14 @@
         <div class="toolbar mt-1">
           <div class="toolbar--item mr-4" :class="{ 'can-vote': canVote }">
             <v-icon
+              :key="`like-${voteStatus === 'LIKE'}`"
               size="small"
               :icon="voteStatus === 'LIKE' ? 'mdi-thumb-up' : 'mdi-thumb-up-outline'"
               @click.stop="vote('LIKE')"
             />
             <span v-if="likesText" class="like-count caption ml-1">{{ likesText }}</span>
             <v-icon
+              :key="`dislike-${voteStatus === 'DISLIKE'}`"
               class="ml-3"
               size="small"
               :icon="voteStatus === 'DISLIKE' ? 'mdi-thumb-down' : 'mdi-thumb-down-outline'"

@@ -10,11 +10,7 @@
       xml:space="preserve"
       viewBox="0 0 512 512"
       class="intro iconsvgstuff"
-      :style="{
-        color: $store.state.tweaks.launchIconTheme
-          ? $vuetify.theme.current.primary
-          : '',
-      }"
+      :class="{ 'text-primary': $store.state.tweaks.launchIconTheme }"
     >
       <g>
         <path

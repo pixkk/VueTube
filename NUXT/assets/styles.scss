@@ -62,13 +62,42 @@
   line-height: 1.25rem;
   font-family: "Roboto", sans-serif !important;
 }
-.text--darken-4{
-  color: #919191 !important;
-  caret-color: #919191 !important;
+/* Vuetify 2 color classes used across the templates ("background lighten-1",
+   "background--text text--lighten-4", "primary darken-4"), drawn from the Vuetify 4
+   theme variables so they follow the chosen theme. The shades come from the
+   theme variations enabled in nuxt.config.js. */
+.background {
+  background-color: rgb(var(--v-theme-background)) !important;
+  color: rgb(var(--v-theme-on-background));
 }
-.text--lighten-4{
-  color: #5e5e5e !important;
-  caret-color: #5e5e5e !important;
+.primary {
+  background-color: rgb(var(--v-theme-primary)) !important;
+  color: rgb(var(--v-theme-on-primary));
+}
+@each $base in background, primary {
+  @for $i from 1 through 5 {
+    :is(.#{$base}, .bg-#{$base}).lighten-#{$i} {
+      background-color: rgb(var(--v-theme-#{$base}-lighten-#{$i})) !important;
+    }
+  }
+  @for $i from 1 through 4 {
+    :is(.#{$base}, .bg-#{$base}).darken-#{$i} {
+      background-color: rgb(var(--v-theme-#{$base}-darken-#{$i})) !important;
+    }
+  }
+}
+/* Secondary text: a shade of the background, away from it */
+@for $i from 1 through 5 {
+  .text--lighten-#{$i} {
+    color: rgb(var(--v-theme-background-lighten-#{$i})) !important;
+    caret-color: rgb(var(--v-theme-background-lighten-#{$i})) !important;
+  }
+}
+@for $i from 1 through 4 {
+  .text--darken-#{$i} {
+    color: rgb(var(--v-theme-background-darken-#{$i})) !important;
+    caret-color: rgb(var(--v-theme-background-darken-#{$i})) !important;
+  }
 }
 .v-avatar img {
   height: inherit;

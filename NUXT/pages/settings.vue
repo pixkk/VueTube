@@ -12,7 +12,7 @@
     >
       <v-btn
       elevation="0"
-        text
+        variant="text"
         class="entry text-left setting-btn no-spacing"
         :to="item.to"
         :disabled="item.disabled"
@@ -38,7 +38,7 @@
       <v-btn
       elevation="0"
         v-if="!devmode"
-        text
+        variant="text"
         class="entry"
         :style="{
           borderRadius: `${$store.state.tweaks.roundTweak / 2}rem`,
@@ -51,7 +51,7 @@
       <v-btn
       elevation="0"
         v-if="devmode"
-        text
+        variant="text"
         class="entry text-left setting-btn no-spacing"
         to="/mods/developer"
         :style="{
