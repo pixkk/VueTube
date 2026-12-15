@@ -5,6 +5,7 @@ export const usePlayerStore = defineStore("player", {
     loop: null,
     speed: 1,
     speedAutosave: null,
+    autoplay: true,
     preload: null,
     preloadUpTo: 100,
     removeVP9Codec: false,
@@ -23,6 +24,7 @@ export const usePlayerStore = defineStore("player", {
       this.speedAutosave = !(
         JSON.parse(localStorage.getItem("speedAutosave")) === false
       );
+      this.autoplay = localStorage.getItem("autoplay") !== "false";
       this.preload =
         JSON.parse(localStorage.getItem("preload")) === true;
       this.preloadUpTo =
@@ -51,6 +53,10 @@ export const usePlayerStore = defineStore("player", {
     setSpeedAutosave(payload) {
       this.speedAutosave = payload;
       localStorage.setItem("speedAutosave", payload);
+    },
+    setAutoplay(payload) {
+      this.autoplay = payload;
+      localStorage.setItem("autoplay", payload);
     },
     setPreload(payload) {
       this.preload = payload;

@@ -191,6 +191,10 @@ const innertubeModule = {
     }
   },
 
+  tvMessage(key, fallback, vars) {
+    return InnertubeAPI ? InnertubeAPI.tvMessage(key, fallback, vars) : fallback;
+  },
+
   async getComments(continuation, source, parentId = null) {
     return await InnertubeAPI.getCommentsAsync(continuation, source, parentId);
   },

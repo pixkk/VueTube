@@ -332,6 +332,68 @@
 
     <v-divider v-if="!$store.state.tweaks.roundTweak" />
 
+    <!-- Autoplay -->
+    <v-card
+      variant="flat"
+      class="d-flex flex-row mx-4 mb-4 pr-4 background"
+      style="overflow: hidden; position: relative"
+      :class="
+        $store.state.tweaks.roundTweak > 0
+          ? theme.global.current.value.dark
+            ? 'lighten-1'
+            : 'darken-1'
+          : ''
+      "
+      :style="{
+        borderRadius: `${$store.state.tweaks.roundTweak / 2}rem`,
+        padding: !$store.state.tweaks.roundTweak ? '1rem !important' : '',
+        margin: !$store.state.tweaks.roundTweak ? '0 !important' : '',
+      }"
+      @click="(autoplay = !autoplay), $vuetube.haptics.hapticsImpactLight(1)"
+    >
+      <v-icon
+        class="pr-8 pl-4 align-self-center"
+        style="border-radius: 0rem !important; transition: all 0.2s ease"
+        :style="{
+          scale: autoplay ? '1.1' : '1',
+          color: autoplay ? 'rgb(var(--v-theme-primary))' : '',
+        }"
+      >
+        mdi-skip-next-circle-outline
+      </v-icon>
+      <div
+        class="my-auto pa-4 ml-n4 background"
+        :class="
+          $store.state.tweaks.roundTweak > 0
+            ? theme.global.current.value.dark
+              ? 'lighten-1'
+              : 'darken-1'
+            : ''
+        "
+        style="position: relative; width: 100%"
+        :style="{
+          borderRadius: `${$store.state.tweaks.roundTweak / 4}rem`,
+        }"
+      >
+        <div class="mb-4">{{ langPlayer.autoplay }}</div>
+        <div
+          class="background--text"
+          :class="theme.global.current.value.dark ? 'text--lighten-4' : 'text--darken-4'"
+          style="font-size: 0.75rem; margin-top: -0.25rem !important"
+        >
+          {{ langPlayer.autoplayDescription }}
+        </div>
+      </div>
+      <v-switch
+        v-model="autoplay"
+        class="mt-4"
+        style="pointer-events: none"
+        inset
+      />
+    </v-card>
+
+    <v-divider v-if="!$store.state.tweaks.roundTweak" />
+
     <!--   Other -->
     <div style="display: none">
       <h3 class="ml-8 mt-8">
@@ -481,6 +543,14 @@ export default {
       },
       set(value) {
         this.$store.commit("player/setSpeedAutosave", value);
+      },
+    },
+    autoplay: {
+      get() {
+        return this.$store.state.player.autoplay;
+      },
+      set(value) {
+        this.$store.commit("player/setAutoplay", value);
       },
     },
     preload: {

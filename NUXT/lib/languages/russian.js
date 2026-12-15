@@ -81,6 +81,10 @@ export default {
       github: "GitHub",
       discord: "Discord",
     },
+    player: {
+      autoplay: "Автовоспроизведение следующего видео",
+      autoplayDescription: "Когда видео заканчивается, следующее запускается после отсчёта в 5 секунд. Плейлисты воспроизводятся дальше всегда.",
+    },
   },
 
   comments: {

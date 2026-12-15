@@ -170,7 +170,9 @@ export default {
       playlistname: "Playlist Name"
     },
     player: {
-      removevp9: "Remove VP9 video codec"
+      removevp9: "Remove VP9 video codec",
+      autoplay: "Autoplay next video",
+      autoplayDescription: "When a video ends, the next one starts after a 5 second countdown. Playlists always play on.",
     }
   },
 

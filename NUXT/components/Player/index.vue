@@ -91,6 +91,44 @@
         @exit-fullscreen="exitFullscreen"
       />
 
+    <div
+      v-if="nextCard"
+      class="next-card bg-black d-flex flex-column justify-center"
+      :class="{ 'next-card-fullscreen': isFullscreen }"
+    >
+      <div class="next-card-body d-flex flex-column">
+        <div class="d-flex align-center justify-space-between">
+          <span class="next-card-secondary" style="font-size: 0.85rem" v-text="nextCardHeading" />
+          <v-btn elevation="0" icon variant="text" size="small" color="white" @click="closeNextCard">
+            <v-icon>mdi-close</v-icon>
+          </v-btn>
+        </div>
+        <div class="d-flex align-center" style="gap: 12px" @click="playNext">
+          <div class="next-card-thumb overflow-hidden">
+            <v-img
+              :src="video.nextVideo.thumbnail"
+              :aspect-ratio="16 / 9"
+              cover
+              :style="{ borderRadius: $store.state.tweaks.roundThumb ? `${$store.state.tweaks.roundTweak / 12}rem` : '0' }"
+            />
+            <div v-if="video.nextVideo.duration" class="next-card-duration" v-text="video.nextVideo.duration" />
+          </div>
+          <div class="d-flex flex-column" style="flex: 1; min-width: 0">
+            <span class="font-weight-medium next-card-title" v-text="video.nextVideo.title" />
+            <div class="next-card-secondary caption mt-1 text-truncate" v-text="video.nextVideo.channel" />
+          </div>
+        </div>
+        <div class="d-flex" style="gap: 8px">
+          <v-btn elevation="0" variant="tonal" color="white" class="flex-grow-1" @click="closeNextCard">
+            {{ autoplayCountdown > 0 ? $youtube.tvMessage("CANCEL", "Cancel") : $youtube.tvMessage("CLOSE", "Close") }}
+          </v-btn>
+          <v-btn elevation="0" color="primary" class="flex-grow-1" @click="playNext">
+            {{ $youtube.tvMessage("PLAY", "Play") }}
+          </v-btn>
+        </div>
+      </div>
+    </div>
+
 
     <div style="position: absolute; right: 0%; margin-right: 1rem; bottom: 20%; z-index: 99999">
       <button id="skipButton"
@@ -268,11 +306,8 @@
           variant="text"
           color="white"
           class="mx-12"
-          @click="
-            $router.push(
-              `/watch?v=${recommends.contents[0]?.videoWithContextRenderer?.videoId || recommends.contents[0].tileRenderer.onSelectCommand.watchEndpoint.videoId}`
-            )
-          "
+          :disabled="!video.nextVideo"
+          @click="playNext"
         >
           <v-icon size="2rem" color="white">mdi-skip-next</v-icon>
         </v-btn>
@@ -448,12 +483,6 @@ export default {
     captions: {
       type: Array,
     },
-    recommends: {
-      type: Object,
-      default: () => {
-        return [];
-      },
-    },
     disabled: {
       type: Boolean,
       default: false,
@@ -491,6 +520,9 @@ export default {
       isVerticalVideo: false, // maybe rename(refactor everywhere used) to isShort
       bufferingDetected: false,
       videoEnded: false,
+      nextCard: false,
+      autoplayCountdown: 0,
+      autoplayTimer: null,
       isMusic: false,
       sponsorBlocks: [],
       vid: null,
@@ -909,6 +941,7 @@ export default {
     window.removeEventListener(constants.SEEK_EVENT, this.onSeekRequest);
     if (this.isFullscreen) this.exitFullscreen();
     this.stopCaptions();
+    this.closeNextCard();
     this.cleanup();
     if (this._motionOrientationHandler) {
       window.removeEventListener("devicemotion", this._motionOrientationHandler);
@@ -918,6 +951,13 @@ export default {
     // orientation locked) with no player left to exit it.
     screen.orientation.removeEventListener("change", this._orientationChangeHandler);
     this._landscapeQuery.removeEventListener("change", this._orientationMediaHandler);
+  },
+  computed: {
+    nextCardHeading() {
+      return this.autoplayCountdown > 0
+        ? this.$youtube.tvMessage("NEXT_VIDEO_HEADING", "Up next in ${n}", { n: this.autoplayCountdown })
+        : this.$youtube.tvMessage("NEXT_VIDEO", "Up next");
+    },
   },
   watch: {
     controls() {
@@ -1141,6 +1181,39 @@ export default {
       if (this.$refs.player.loop) return;
       clearTimeout(this.controls);
       this.controls = true;
+      this.showNextCard();
+    },
+    showNextCard() {
+      if (!this.video.nextVideo) return;
+      this.nextCard = true;
+      // Playlists always play on, other videos only with autoplay enabled
+      if (this.$route.query.list || this.$store.state.player.autoplay) this.startAutoplayCountdown();
+    },
+    closeNextCard() {
+      this.stopAutoplayCountdown();
+      this.nextCard = false;
+    },
+    startAutoplayCountdown() {
+      this.stopAutoplayCountdown();
+      this.autoplayCountdown = 5;
+      this.autoplayTimer = setInterval(() => {
+        this.autoplayCountdown--;
+        if (this.autoplayCountdown <= 0) this.playNext();
+      }, 1000);
+    },
+    stopAutoplayCountdown() {
+      clearInterval(this.autoplayTimer);
+      this.autoplayTimer = null;
+      this.autoplayCountdown = 0;
+    },
+    playNext() {
+      this.closeNextCard();
+      const next = this.video.nextVideo;
+      if (!next) return;
+      this.$store.commit("setPendingTvParams", next.params);
+      // Stay in the playlist only when it was opened explicitly, not in the auto-mix
+      const list = this.$route.query.list && next.playlistId ? `&list=${next.playlistId}` : "";
+      this.$router.push(`/watch?v=${next.videoId}${list}`);
     },
     progressEvent() {
       // audio sync not needed — single MediaSource
@@ -1161,6 +1234,7 @@ export default {
     },
     playingEvent() {
       this.videoEnded = false;
+      this.closeNextCard();
       if (this.bufferingDetected !== false) {
         clearTimeout(this.bufferingDetected);
         setTimeout(() => {
@@ -1233,11 +1307,7 @@ export default {
     },
     shortNext() {
       this.shortTransition = true;
-      setTimeout(() => {
-        this.$router.push(
-          `/watch?v=${this.recommends.contents[0].videoWithContextRenderer.videoId}`
-        );
-      }, 150);
+      setTimeout(this.playNext, 150);
     },
     // TODO: make accumulative onclick after first dblclick (don't set timeout untill stopped clicking)
     skipHandler(time) {
@@ -1661,6 +1731,44 @@ export default {
   position: absolute;
   width: max-content;
   max-width: 96%;
+}
+.next-card {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  padding: 4px 16px 12px;
+}
+.next-card-body {
+  gap: 8px;
+  width: 100%;
+}
+.next-card-fullscreen .next-card-body {
+  max-width: 640px;
+  margin: 0 auto;
+}
+.next-card-thumb {
+  position: relative;
+  width: 45%;
+  flex-shrink: 0;
+}
+.next-card-duration {
+  position: absolute;
+  right: 6px;
+  bottom: 6px;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.5);
+  color: #fff;
+  font-size: 0.66rem;
+}
+.next-card-secondary {
+  color: rgba(255, 255, 255, 0.7);
+}
+.next-card-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 .skip-button {
   background-color: rgb(var(--v-theme-primary));

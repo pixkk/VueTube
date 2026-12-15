@@ -9,7 +9,6 @@
         :video="video"
         :storyboards="storyboards"
         :sources="sources"
-        :recommends="recommends"
         :disabled="saveDialog"
         @ready="startWatchTime"
       />

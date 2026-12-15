@@ -38,6 +38,7 @@ class Innertube {
     this.ytConfig = null;
     this.isTcl = false;
     this.tvConfig = null;
+    this.tvMessages = {};
     this.recommendationsFix = !(JSON.parse(localStorage.getItem("recommendationsFix")) === false);
   }
 
@@ -110,6 +111,32 @@ class Innertube {
     return this.ytConfig;
   }
 
+  parseTvMessages(html) {
+    const json = html?.match(/setMessage\((\{.*?\})\);/s)?.[1];
+    if (!json) return;
+    try {
+      this.tvMessages = JSON.parse(json);
+    } catch (e) {
+      console.warn("Could not parse /tv messages", e);
+    }
+  }
+
+  async loadTvMessages() {
+    const html = await httpGetText({
+      url: "https://www.youtube.com/tv",
+      params: { hl: localStorage.getItem("language") || "en" },
+      headers: { "user-agent": clientConfigs.tvApiVal.USER_AGENT },
+      useDevProxy: true,
+    }).catch((error) => error);
+    if (!(html instanceof Error)) this.parseTvMessages(html.data);
+  }
+
+  // A /tv message with its ${name} placeholders filled from vars
+  tvMessage(key, fallback, vars = {}) {
+    const text = this.tvMessages[key] || fallback;
+    return text.replace(/\$\{(\w+)\}/g, (match, name) => vars[name] ?? match);
+  }
+
   async initAsync() {
     const html = await httpGetText({
       url: this.isAuthedUser() ? "https://www.youtube.com/tv" : constants.URLS.YT_URL,
@@ -125,6 +152,8 @@ class Innertube {
       if (html instanceof Error) throw html;
 
       const ytClient = this.processYTConfig(html.data);
+      if (this.isAuthedUser()) this.parseTvMessages(html.data);
+      else this.loadTvMessages();
       // Get url of base.js file
       console.warn(ytClient)
       let baseJsUrl = this.processBaseJSUrl(ytClient.PLAYER_JS_URL || ytClient.WEB_PLAYER_CONTEXT_CONFIGS?.WEB_PLAYER_CONTEXT_CONFIG_ID_EMBEDDED_PLAYER?.jsUrl || ytClient.WEB_PLAYER_CONTEXT_CONFIGS?.WEB_PLAYER_CONTEXT_CONFIG_ID_LIVING_ROOM_WATCH?.jsUrl);
@@ -259,7 +288,7 @@ class Innertube {
   }
 
   // /next as the mobile web client: description, comments, engagement panels
-  mobileNextRequest(id) {
+  mobileNextRequest(id, playlistID = null) {
     const client = this.context.client;
     return Http.post({
       url: `${constants.URLS.YT_BASE_API}/next?key=${this.key}`,
@@ -275,6 +304,7 @@ class Innertube {
           },
         },
         videoId: id,
+        ...(playlistID ? { playlistId: playlistID } : {}),
       },
       headers: constants.INNERTUBE_HEADER(client, false),
     }).catch((error) => error);
@@ -571,7 +601,7 @@ class Innertube {
         responseNext.data._mobileNext = this.isHttpError(responseNextMobile) ? null : responseNextMobile.data;
       }
     } else {
-      responseNext = await this.mobileNextRequest(id);
+      responseNext = await this.mobileNextRequest(id, playlistID);
       response = await this.playerRequest(id, playlistID, reloadPlaybackContext);
     }
 
@@ -704,6 +734,82 @@ class Innertube {
           )
         ),
     };
+  }
+
+  extractNextVideo(responseNext, isTVResponse, recommendations) {
+    const textOf = (text) => text?.simpleText || text?.runs?.map((r) => r.text).join("") || "";
+    const lastThumb = (thumbnail) => thumbnail?.thumbnails?.[thumbnail.thumbnails.length - 1]?.url || "";
+    const durationOf = (overlays) => textOf(
+      overlays?.find((o) => o.thumbnailOverlayTimeStatusRenderer)?.thumbnailOverlayTimeStatusRenderer?.text
+    );
+    const fromEndpoint = (watchEndpoint, info) => watchEndpoint?.videoId
+      ? {
+        videoId: watchEndpoint.videoId,
+        playlistId: watchEndpoint.playlistId || null,
+        params: watchEndpoint.params || null,
+        title: textOf(info.title),
+        channel: textOf(info.channel),
+        duration: info.duration || "",
+        thumbnail: lastThumb(info.thumbnail),
+      }
+      : null;
+
+    if (isTVResponse) {
+      const set = responseNext?.contents?.singleColumnWatchNextResults?.autoplay?.autoplay?.sets?.[0];
+      const nextRenderer = set?.nextVideoRenderer;
+      const item = nextRenderer?.maybeHistoryEndpointRenderer
+        || nextRenderer?.autoplayEndpointRenderer
+        || nextRenderer?.autoplayVideoWrapperRenderer?.primaryEndpointRenderer?.autoplayEndpointRenderer;
+      const preview = item?.item?.previewButtonRenderer;
+      const fromSet = fromEndpoint(item?.endpoint?.watchEndpoint, {
+        title: preview?.title,
+        channel: preview?.byline,
+        thumbnail: preview?.thumbnail,
+      });
+      if (fromSet) {
+        const tile = recommendations?.contents?.find(
+          (i) => i.tileRenderer?.onSelectCommand?.watchEndpoint?.videoId === fromSet.videoId
+        )?.tileRenderer;
+        fromSet.duration = durationOf(tile?.header?.tileHeaderRenderer?.thumbnailOverlays);
+        return fromSet;
+      }
+    }
+
+    const playlistItems = responseNext?.contents?.singleColumnWatchNextResults?.playlist?.playlist?.contents;
+    const playlistNext = responseNext?.contents?.singleColumnWatchNextResults?.autoplay?.autoplay?.sets?.[0]
+      ?.autoplayVideo?.watchEndpoint;
+    if (playlistItems && playlistNext) {
+      const video = playlistItems.find(
+        (i) => i.playlistPanelVideoRenderer?.videoId === playlistNext.videoId
+      )?.playlistPanelVideoRenderer;
+      return fromEndpoint(playlistNext, {
+        title: video?.title,
+        channel: video?.shortBylineText,
+        duration: textOf(video?.lengthText),
+        thumbnail: video?.thumbnail,
+      });
+    }
+
+    for (const item of recommendations?.contents || []) {
+      const video = item.videoWithContextRenderer || item.compactVideoRenderer;
+      if (video?.videoId) {
+        return fromEndpoint({ videoId: video.videoId }, {
+          title: video.headline || video.title,
+          channel: video.shortBylineText,
+          duration: textOf(video.lengthText) || durationOf(video.thumbnailOverlays),
+          thumbnail: video.thumbnail,
+        });
+      }
+      const tile = item.tileRenderer;
+      const next = fromEndpoint(tile?.onSelectCommand?.watchEndpoint, {
+        title: tile?.metadata?.tileMetadataRenderer?.title,
+        channel: tile?.metadata?.tileMetadataRenderer?.lines?.[0]?.lineRenderer?.items?.[0]?.lineItemRenderer?.text,
+        duration: durationOf(tile?.header?.tileHeaderRenderer?.thumbnailOverlays),
+        thumbnail: tile?.header?.tileHeaderRenderer?.thumbnail,
+      });
+      if (next) return next;
+    }
+    return null;
   }
 
   //--- Video info parts ---//
@@ -996,6 +1102,7 @@ class Innertube {
       collaborators: collaborators.length > 1 ? collaborators : [],
       captions: captions,
       endscreen: responseInfo.endscreen,
+      nextVideo: this.extractNextVideo(responseNext, isTVResponse, recommendations),
       storyboards: responseInfo.storyboards?.playerStoryboardSpecRenderer?.spec || null,
       availableResolutions: resolutions,
       availableResolutionsAdaptive: resolutions,
