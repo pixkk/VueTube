@@ -1,7 +1,7 @@
 <!--TODO: PLEASE, OPIMIZE ME. DON'T USE PAGE SPECIFICATION. RELY ON LAYOUT-->
 <template>
   <div style="height: 100%;">
-    <div style="position: fixed; top: calc(4rem + env(safe-area-inset-top)); left: 0; right: 0; z-index: 999; background: white;">
+    <div style="position: fixed; top: calc(4rem + env(safe-area-inset-top)); left: env(safe-area-inset-left); right: env(safe-area-inset-right); z-index: 999; background: white;">
       <v-tabs
         v-model="activeTab"
         mobile-breakpoint="0"

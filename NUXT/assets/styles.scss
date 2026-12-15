@@ -119,3 +119,20 @@ body::after {
   pointer-events: none;
   z-index: 99;
 }
+
+/* Bottom sheets sit above the strip, at the very bottom of the screen: grow
+   the sheet by the inset so its last row isn't hidden under the system
+   buttons. A transparent border (not padding) keeps the sheet's own padding
+   and is painted with the sheet's background. */
+.v-bottom-sheet > .v-bottom-sheet__content > * {
+  border-bottom: env(safe-area-inset-bottom) solid transparent !important;
+}
+
+/* Snackbars: keep their usual 8px gap from the edge, measured from the
+   system bars instead of the screen edge. */
+.v-snackbar:not(.v-snackbar--absolute) {
+  margin: calc(8px + env(safe-area-inset-top))
+    calc(8px + env(safe-area-inset-right))
+    calc(8px + env(safe-area-inset-bottom))
+    calc(8px + env(safe-area-inset-left));
+}

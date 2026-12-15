@@ -1,7 +1,6 @@
 <template>
   <div
-    class="d-flex flex-column justify-center align-center"
-    style="height: 100vh"
+    class="d-flex flex-column flex-grow-1 justify-center align-center"
   >
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -32,14 +31,14 @@
       color="primary"
       :style="
         $store.state.tweaks.launchTheme === 1
-          ? 'position: fixed; bottom: 0; left:0; width: 100vw;'
+          ? 'position: fixed; bottom: env(safe-area-inset-bottom); left: env(safe-area-inset-left); right: env(safe-area-inset-right);'
           : 'width: 10rem;'
       "
     />
     <div
       :style="
         $store.state.tweaks.launchTheme === 1
-          ? 'position: fixed; bottom: 1rem; left: 0; width: 100vw;'
+          ? 'position: fixed; bottom: calc(1rem + env(safe-area-inset-bottom)); left: env(safe-area-inset-left); right: env(safe-area-inset-right);'
           : ''
       "
       class="pt-2 mx-auto text-center"

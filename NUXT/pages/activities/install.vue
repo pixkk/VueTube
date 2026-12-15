@@ -1,5 +1,5 @@
 <template>
-  <div class="d-flex flex-column justify-center align-center" style="height: 100vh;">
+  <div class="d-flex flex-column flex-grow-1 justify-center align-center">
     <center ref="stage0" class="container">
       <v-img
         src="/icon.svg"

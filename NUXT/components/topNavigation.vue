@@ -205,6 +205,8 @@ export default {
   /* box-shadow: inset 0 0 5rem rgb(var(--v-theme-background)) !important; */
   height: calc(4rem + env(safe-area-inset-top)) !important;
   padding-top: env(safe-area-inset-top) !important;
+  padding-left: env(safe-area-inset-left) !important;
+  padding-right: env(safe-area-inset-right) !important;
   box-shadow: none !important;
   position: fixed;
   width: 100%;

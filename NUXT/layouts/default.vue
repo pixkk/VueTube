@@ -17,6 +17,8 @@
       style="
         height: 100%;
         padding-bottom: calc(4rem + env(safe-area-inset-bottom));
+        padding-left: env(safe-area-inset-left);
+        padding-right: env(safe-area-inset-right);
       "
       :style="{
         paddingTop: 'calc(4rem + env(safe-area-inset-top))',
@@ -35,7 +37,7 @@
       <div
         v-show="search"
         class="scrollcontainer"
-        style="overflow: hidden; height: calc(100vh - 4rem)"
+        style="overflow: hidden; height: calc(100vh - 4rem - env(safe-area-inset-top))"
       >
         <div class="scroll-y" style="height: 100%">
           <div v-if="search" style="min-width: 180px">
@@ -360,9 +362,8 @@ export default {
 
 .scrollcontainer {
   overflow: hidden;
-  /* ios notch & gesture nav */
-  padding: env(safe-area-inset-top) env(safe-area-inset-right)
-    env(safe-area-inset-bottom) env(safe-area-inset-left) !important;
+  /* top and side insets are already applied by the parent container */
+  padding-bottom: env(safe-area-inset-bottom) !important;
 }
 
 .scroll-y {

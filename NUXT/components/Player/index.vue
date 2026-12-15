@@ -821,7 +821,7 @@ export default {
     }
   },
   created() {
-    screen.orientation.addEventListener("change", (e) => {
+    this._orientationChangeHandler = (e) => {
       // Swiping open the notification shade while in immersive fullscreen
       // can fire a spurious orientation "change" event on Android even
       // though the orientation didn't actually change. Only auto-exit
@@ -845,20 +845,21 @@ export default {
         ? !isPortrait
         : isPortrait;
       if (wrongOrientation) this.fullscreenHandler(false);
-    });
+    };
+    screen.orientation.addEventListener("change", this._orientationChangeHandler);
 
     // screen.orientation can be shimmed/replaced by a native
     // Cordova/Capacitor screen-orientation plugin on Android and not
     // dispatch "change" reliably the way the spec does — observed: entering
     // fullscreen on rotation only ever worked through matchMedia, never
     // through screen.orientation's "change" event above.
-    const landscapeQuery = window.matchMedia("(orientation: landscape)");
-    const onOrientationMediaChange = (e) => {
+    this._landscapeQuery = window.matchMedia("(orientation: landscape)");
+    this._orientationMediaHandler = (e) => {
       if (!this.isFullscreen && e.matches && !this.isVerticalVideo && this.vid) {
         this.enterFullscreen(true);
       }
     };
-    landscapeQuery.addEventListener("change", onOrientationMediaChange);
+    this._landscapeQuery.addEventListener("change", this._orientationMediaHandler);
 
     // Detecting rotation back OUT of fullscreen can't rely on
     // matchMedia/screen.orientation at all: once fullscreen calls
@@ -912,6 +913,11 @@ export default {
     if (this._motionOrientationHandler) {
       window.removeEventListener("devicemotion", this._motionOrientationHandler);
     }
+    // Left attached, these keep firing after the player is gone: rotating
+    // the phone on another page would enter fullscreen there (bars hidden,
+    // orientation locked) with no player left to exit it.
+    screen.orientation.removeEventListener("change", this._orientationChangeHandler);
+    this._landscapeQuery.removeEventListener("change", this._orientationMediaHandler);
   },
   watch: {
     controls() {

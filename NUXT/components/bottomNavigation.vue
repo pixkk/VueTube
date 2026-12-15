@@ -240,6 +240,8 @@ export default {
   /* box-shadow: inset 0 0 10rem rgb(var(--v-theme-background)) !important; */
   height: calc(4rem + env(safe-area-inset-bottom)) !important;
   padding-bottom: env(safe-area-inset-bottom) !important;
+  padding-left: env(safe-area-inset-left);
+  padding-right: env(safe-area-inset-right);
   /* the padding above sits under the system navigation bar: it must be
      opaque, or page content shows through behind the system buttons */
   background: rgb(var(--v-theme-background));
@@ -251,7 +253,7 @@ export default {
 }
 
 .navButton {
-  width: 25vw !important;
+  width: calc((100vw - env(safe-area-inset-left) - env(safe-area-inset-right)) / 4) !important;
   font-size: 0.66rem !important;
 }
 
