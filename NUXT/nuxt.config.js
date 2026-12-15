@@ -20,7 +20,6 @@ export default defineNuxtConfig({
 
   plugins: [
     { src: "~/plugins/00.buffer-polyfill.client" },
-    { src: "~/plugins/vuetify-compat.client" },
     { src: "~/plugins/vuex-compat.client" },
     { src: "~/plugins/auth", mode: "client" },
     { src: "~/plugins/youtube", mode: "client" },
@@ -73,8 +72,20 @@ export default defineNuxtConfig({
       importComposables: false,
     },
     vuetifyOptions: {
+      // "popup" is set from the background by plugins/theme-init.client.js
+      defaults: {
+        VDialog: { VCard: { color: "popup" } },
+        VMenu: { VList: { bgColor: "popup" }, VCard: { color: "popup" } },
+        VBottomSheet: { VCard: { color: "popup" } },
+      },
       theme: {
         defaultTheme: "dark",
+        // background-lighten-1, primary-darken-4 etc.: tinted surfaces, secondary text and the adaptive background
+        variations: {
+          colors: ["primary", "background"],
+          lighten: 5,
+          darken: 4,
+        },
         themes: {
           light: {
             dark: false,
