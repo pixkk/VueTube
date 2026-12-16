@@ -223,6 +223,10 @@ const innertubeModule = {
     return await InnertubeAPI.getLiveChatMessagesAsync(continuation);
   },
 
+  async getLiveChatReplay(continuation, offsetMs) {
+    return await InnertubeAPI.getLiveChatReplayAsync(continuation, offsetMs);
+  },
+
   async getCommentDetail(detailToken, source, commentId) {
     return await InnertubeAPI.getCommentDetailAsync(detailToken, source, commentId);
   },

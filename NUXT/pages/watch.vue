@@ -385,10 +385,11 @@
       />
 
       <live-chat
-        v-if="loaded && (video.liveChat || video.isLiveNow)"
+        v-if="loaded && (video.liveChat || video.isLive)"
         :key="video.id"
         :video-id="video.id"
         :chat="video.liveChat"
+        :live-now="video.isLiveNow"
       />
 
       <!-- Comments -->

@@ -201,6 +201,7 @@ export default {
 
   liveChat: {
     title: "Live chat",
+    replayTitle: "Chat replay",
     loadFailed: "Could not load the chat",
     unavailable: "Chat is unavailable for this stream",
     empty: "No messages yet",

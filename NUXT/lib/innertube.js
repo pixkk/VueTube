@@ -10,7 +10,7 @@ import {delay, getBetweenStrings, getCpn, getThumbnailUtil, httpGetText} from ".
 import rendererUtils from "./renderers";
 import constants, {clientConfigs} from "./constants";
 import {encodeTranslateAction, parseCommentsHeader, parseCommentsPage, tvCommentsContinuation} from "./comments";
-import {findLiveChat, parseLiveChatPage} from "./liveChat";
+import {findLiveChat, parseLiveChatPage, parseLiveChatReplayPage} from "./liveChat";
 import * as acorn from "acorn";
 import {generate} from "astring";
 import {
@@ -498,10 +498,11 @@ class Innertube {
     return translated;
   }
 
-  async getLiveChatAsync(id) {
+  // Desktop web client
+  webChatRequest(path, data) {
     const client = this.context.client;
-    const response = this.wrapResponse(await Http.post({
-      url: `${constants.URLS.YT_BASE_API}/next?key=${this.key}`,
+    return Http.post({
+      url: `${constants.URLS.YT_BASE_API}/${path}?key=${this.key}`,
       data: {
         context: {
           client: {
@@ -512,31 +513,43 @@ class Innertube {
             clientVersion: clientConfigs.webApiVal.VERSION_WEB,
           },
         },
-        videoId: id,
+        ...data,
       },
       headers: {
         "content-type": "application/json",
         "user-agent": clientConfigs.webApiVal.USER_AGENT,
         "x-goog-visitor-id": client.visitorData || "",
       },
-    }).catch((error) => error));
+    }).catch((error) => error);
+  }
+
+  async getLiveChatAsync(id) {
+    const response = this.wrapResponse(await this.webChatRequest("next", { videoId: id }));
     if (!response.success) {
       throw new Error(`Could not get live chat: ${response.status_code} - ${response.message}`);
     }
     return findLiveChat(response.data);
   }
 
+  // The TV client gets no Top chat / Live chat switch
   async getLiveChatMessagesAsync(continuation) {
-    const { client, headers } = this.commentClient("tv");
-    const response = this.wrapResponse(await Http.post({
-      url: `${constants.URLS.YT_BASE_API}/live_chat/get_live_chat?key=${this.key}`,
-      data: { context: { client }, continuation },
-      headers,
-    }).catch((error) => error));
+    const response = this.wrapResponse(await this.webChatRequest("live_chat/get_live_chat", { continuation }));
     if (!response.success) {
       throw new Error(`Could not get live chat messages: ${response.status_code} - ${response.message}`);
     }
     return parseLiveChatPage(response.data);
+  }
+
+  // The TV client is refused here
+  async getLiveChatReplayAsync(continuation, offsetMs) {
+    const response = this.wrapResponse(await this.webChatRequest("live_chat/get_live_chat_replay", {
+      continuation,
+      currentPlayerState: { playerOffsetMs: String(Math.floor(offsetMs)) },
+    }));
+    if (!response.success) {
+      throw new Error(`Could not get chat replay: ${response.status_code} - ${response.message}`);
+    }
+    return parseLiveChatReplayPage(response.data);
   }
 
   async getCaptions(id) {

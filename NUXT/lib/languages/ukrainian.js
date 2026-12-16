@@ -133,6 +133,7 @@ export default {
 
   liveChat: {
     title: "Чат",
+    replayTitle: "Повтор чату",
     loadFailed: "Не вдалося завантажити чат",
     unavailable: "Чат цієї трансляції недоступний",
     empty: "Повідомлень поки немає",

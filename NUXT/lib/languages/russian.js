@@ -112,6 +112,7 @@ export default {
 
   liveChat: {
     title: "Чат",
+    replayTitle: "Повтор чата",
     loadFailed: "Не удалось загрузить чат",
     unavailable: "Чат этой трансляции недоступен",
     empty: "Сообщений пока нет",
