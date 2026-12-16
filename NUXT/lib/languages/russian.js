@@ -110,6 +110,14 @@ export default {
     showLess: "Свернуть",
   },
 
+  liveChat: {
+    title: "Чат",
+    loadFailed: "Не удалось загрузить чат",
+    unavailable: "Чат этой трансляции недоступен",
+    empty: "Сообщений пока нет",
+    newMessages: "Новые сообщения",
+  },
+
   events: {
     welcome: "Добро пожаловать в VueTube",
     tagline: "Это будущее видео потока",

@@ -10,6 +10,7 @@ import {delay, getBetweenStrings, getCpn, getThumbnailUtil, httpGetText} from ".
 import rendererUtils from "./renderers";
 import constants, {clientConfigs} from "./constants";
 import {encodeTranslateAction, parseCommentsHeader, parseCommentsPage, tvCommentsContinuation} from "./comments";
+import {findLiveChat, parseLiveChatPage} from "./liveChat";
 import * as acorn from "acorn";
 import {generate} from "astring";
 import {
@@ -495,6 +496,47 @@ class Innertube {
       throw new Error(`Could not translate comment: ${response?.status} - ${response?.message || response?.data?.error?.message}`);
     }
     return translated;
+  }
+
+  async getLiveChatAsync(id) {
+    const client = this.context.client;
+    const response = this.wrapResponse(await Http.post({
+      url: `${constants.URLS.YT_BASE_API}/next?key=${this.key}`,
+      data: {
+        context: {
+          client: {
+            hl: localStorage.getItem("language") || client.hl,
+            gl: client.gl,
+            visitorData: client.visitorData,
+            clientName: clientConfigs.webApiVal.CLIENTNAME,
+            clientVersion: clientConfigs.webApiVal.VERSION_WEB,
+          },
+        },
+        videoId: id,
+      },
+      headers: {
+        "content-type": "application/json",
+        "user-agent": clientConfigs.webApiVal.USER_AGENT,
+        "x-goog-visitor-id": client.visitorData || "",
+      },
+    }).catch((error) => error));
+    if (!response.success) {
+      throw new Error(`Could not get live chat: ${response.status_code} - ${response.message}`);
+    }
+    return findLiveChat(response.data);
+  }
+
+  async getLiveChatMessagesAsync(continuation) {
+    const { client, headers } = this.commentClient("tv");
+    const response = this.wrapResponse(await Http.post({
+      url: `${constants.URLS.YT_BASE_API}/live_chat/get_live_chat?key=${this.key}`,
+      data: { context: { client }, continuation },
+      headers,
+    }).catch((error) => error));
+    if (!response.success) {
+      throw new Error(`Could not get live chat messages: ${response.status_code} - ${response.message}`);
+    }
+    return parseLiveChatPage(response.data);
   }
 
   async getCaptions(id) {
@@ -1192,6 +1234,7 @@ class Innertube {
       commentData: parseCommentsHeader(isTVResponse ? responseNext : null, mobileNext, columnUI),
       commentContinuation: tvCommentsToken || this.extractCommentContinuation(mobileNext),
       commentSource: tvCommentsToken ? "tv" : "mweb",
+      liveChat: findLiveChat(responseNext) || findLiveChat(mobileNext),
     };
   }
 
@@ -1216,6 +1259,7 @@ class Innertube {
       title: details.title || page.title,
       isLive: details.isLiveContent,
       isLiveDvrEnabled: details.isLiveDvrEnabled,
+      isLiveNow: !!details.isLive,
       captions: captions,
       endscreen: responseInfo.endscreen,
       storyboards: responseInfo.storyboards?.playerStoryboardSpecRenderer?.spec || null,

@@ -199,6 +199,14 @@ export default {
     showLess: "Show less",
   },
 
+  liveChat: {
+    title: "Live chat",
+    loadFailed: "Could not load the chat",
+    unavailable: "Chat is unavailable for this stream",
+    empty: "No messages yet",
+    newMessages: "New messages",
+  },
+
   events: {
     welcome: "Welcome to VueTube",
     tagline: "The future of video streaming",

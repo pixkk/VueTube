@@ -131,6 +131,14 @@ export default {
     showLess: "Згорнути",
   },
 
+  liveChat: {
+    title: "Чат",
+    loadFailed: "Не вдалося завантажити чат",
+    unavailable: "Чат цієї трансляції недоступний",
+    empty: "Повідомлень поки немає",
+    newMessages: "Нові повідомлення",
+  },
+
   events: {
     welcome: "Ласкаво просимо до VueTube",
     tagline: "Майбутнє відео-стрімінгу",

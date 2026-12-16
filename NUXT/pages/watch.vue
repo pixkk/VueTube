@@ -384,6 +384,13 @@
         "
       />
 
+      <live-chat
+        v-if="loaded && (video.liveChat || video.isLiveNow)"
+        :key="video.id"
+        :video-id="video.id"
+        :chat="video.liveChat"
+      />
+
       <!-- Comments -->
 
       <comments
@@ -507,6 +514,7 @@ import SlimVideoDescriptionRenderer from "~/components/UtilRenderers/slimVideoDe
 
 import backType from "~/lib/classes/backType";
 import Comments from "../components/Player/comments.vue";
+import LiveChat from "~/components/Player/liveChat.vue";
 import {useTheme} from "vuetify";
 import { usePlayerSessionStore } from "~/stores/playerSession";
 
@@ -523,6 +531,7 @@ export default {
   },
   components: {
     Comments,
+    LiveChat,
     VidLoadRenderer,
     ItemSectionRenderer,
     mainCommentRenderer,
