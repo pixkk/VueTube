@@ -178,6 +178,10 @@ export default {
     }
   },
 
+  search: {
+    results: "About {count} results",
+  },
+
   comments: {
     replies: "Replies",
     hideReplies: "Hide replies",

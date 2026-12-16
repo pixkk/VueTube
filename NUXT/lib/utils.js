@@ -1,4 +1,5 @@
 // Collection of functions that are useful but non-specific to any particular files
+import constants from "~/lib/constants";
 
 function getBetweenStrings(data, start_string, end_string) {
   const regex = new RegExp(
@@ -298,6 +299,31 @@ function humanFileSize(size) {
   return ( size / Math.pow(1024, i) ).toFixed(2) * 1 + ' ' + ['B', 'kB', 'MB', 'GB', 'TB'][i];
 };
 
+// formValues of the chosen search filter options -> the search params: protobuf
+// { 1: sort, 2: { field: value } } in base64, as in the sp= of a search url
+function encodeSearchParams(formValues) {
+  const varint = (number) => {
+    const bytes = [];
+    while (number > 0x7f) {
+      bytes.push((number & 0x7f) | 0x80);
+      number >>>= 7;
+    }
+    bytes.push(number);
+    return bytes;
+  };
+  const field = (number, value) => [...varint(number << 3), ...varint(value)];
+  let sort = [];
+  const filters = [];
+  for (const formValue of formValues) {
+    const place = constants.SEARCH_FILTER_PARAMS[formValue];
+    if (place?.sort) sort = field(1, place.sort);
+    else if (place) filters.push(...field(place.field, place.value));
+  }
+  // Field 2 is a nested message: its tag, its length, its fields
+  const bytes = [...sort, ...(filters.length ? [...varint((2 << 3) | 2), ...varint(filters.length), ...filters] : [])];
+  return bytes.length ? btoa(String.fromCharCode(...bytes)) : null;
+}
+
 // The player becomes the mini-player.
 // Opened without an in-app page behind it go home instead of closing the app
 function leaveWatch(router) {
@@ -320,4 +346,5 @@ export {
   humanFileSize,
   convertTranscriptToVTT,
   leaveWatch,
+  encodeSearchParams,
 };

@@ -89,6 +89,10 @@ export default {
     },
   },
 
+  search: {
+    results: "Результатов: около {count}",
+  },
+
   comments: {
     replies: "Ответы",
     hideReplies: "Скрыть ответы",

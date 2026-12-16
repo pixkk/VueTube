@@ -110,6 +110,10 @@ export default {
     },
   },
 
+  search: {
+    results: "Результатів: близько {count}",
+  },
+
   comments: {
     replies: "Відповіді",
     hideReplies: "Сховати відповіді",

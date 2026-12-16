@@ -192,6 +192,13 @@ const innertubeModule = {
     }
   },
 
+  async getHashtag(params) {
+    const response = await InnertubeAPI.browseAsync("hashtag", { browseId: "FEhashtag", params });
+    if (!response.success)
+      throw new Error(`Could not open hashtag: ${response.status_code} - ${response.message}`);
+    return response.data;
+  },
+
   async getPlaylistFirstVideo(playlistId) {
     return await InnertubeAPI.getPlaylistFirstVideoAsync(playlistId);
   },
@@ -588,30 +595,21 @@ const innertubeModule = {
     );
   },
 
-  async search(query) {
+  // params: the search filters (sp= of a search url), from a chip or encodeSearchParams
+  async search(query, params = null) {
     try {
-      const response = await InnertubeAPI.getSearchAsync(query);
+      const response = await InnertubeAPI.getSearchAsync(query, params);
       const slr = response.contents.sectionListRenderer;
-
-      // TV client response: shelves contain lockupViewModel items — convert to tileRenderer
-      // const isTVSearch = slr?.contents?.length > 0 && slr.contents.every((c) => c.shelfRenderer);
-      // if (isTVSearch) {
-      //   slr.contents = slr.contents.map((c) => {
-      //     const shelf = c.shelfRenderer;
-      //     if (shelf?.content?.horizontalListRenderer?.items) {
-      //       shelf.content.horizontalListRenderer.items = normalizeTVSearchItems(shelf.content.horizontalListRenderer.items);
-      //     }
-      //     return c;
-      //   });
-      //
-      //   // Lift the first shelf's continuation to sectionListRenderer level
-      //   const firstHlrContinuation = slr.contents[0]?.shelfRenderer?.content?.horizontalListRenderer?.continuations;
-      //   if (firstHlrContinuation) {
-      //     slr.continuations = Array.isArray(firstHlrContinuation) ? firstHlrContinuation : [firstHlrContinuation];
-      //     slr._tvSearch = true;
-      //   }
-      // }
-
+      // TV: the results are the first shelf, its list holds the continuation of the search
+      if (!slr.continuations) slr.continuations = this.searchShelfContinuations(slr.contents);
+      slr.estimatedResults = response.estimatedResults;
+      // Android: the filter sheet with the chosen options, and the chips above the results
+      slr.filterGroups = response.header?.searchMobileHeaderRenderer?.filters
+        ?.simpleSearchFilterGroupRenderer?.searchFilterGroups;
+      slr.chips = slr.contents
+        ?.flatMap((content) => content.itemSectionRenderer?.contents || [])
+        .find((item) => item.chipCloudRenderer)?.chipCloudRenderer.chips
+        .map((chip) => chip.chipCloudChipRenderer);
       return slr;
     } catch (err) {}
   },
@@ -622,27 +620,20 @@ const innertubeModule = {
     if (!cc?.sectionListContinuation) return null;
 
     const slc = cc.sectionListContinuation;
-    // const firstShelf = slc.contents?.[0]?.shelfRenderer;
-    //
-    // // TV continuation: sectionListContinuation wraps a shelfRenderer with horizontalListRenderer
-    // if (firstShelf?.content?.horizontalListRenderer) {
-    //   const hlr = firstShelf.content.horizontalListRenderer;
-    //   hlr.items = normalizeTVSearchItems(hlr.items);
-    //   const hlrContinuations = hlr.continuations;
-    //   return {
-    //     _tvSearch: true,
-    //     contents: slc.contents,
-    //     continuations: hlrContinuations
-    //       ? (Array.isArray(hlrContinuations) ? hlrContinuations : [hlrContinuations])
-    //       : [],
-    //   };
-    // }
-    //
-    // // Non-TV continuation
+    // TV: every page comes as another "Search results" shelf, it goes on the list without a header
+    slc.contents?.forEach((content) => {
+      if (content.shelfRenderer) delete content.shelfRenderer.headerRenderer;
+    });
     return {
       contents: slc.contents,
-      continuations: slc.continuations,
+      continuations: slc.continuations || this.searchShelfContinuations(slc.contents),
     };
+  },
+
+  searchShelfContinuations(contents) {
+    const continuations = contents?.[0]?.shelfRenderer?.content?.horizontalListRenderer?.continuations;
+    if (!continuations) return undefined;
+    return Array.isArray(continuations) ? continuations : [continuations];
   },
 
   async saveApiStats(query, url) {

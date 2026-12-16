@@ -606,12 +606,13 @@ class Innertube {
     }).catch((error) => error);
   }
 
-  async searchAsync(query) {
+  // params: the filters and the sorting, protobuf in base64 as in the sp= of a search url
+  async searchAsync(query, params = null) {
     const isAuthed = this.isAuthedUser();
     const client = isAuthed
       ? constants.INNERTUBE_CLIENT_TV(this.context.client)
       : constants.INNERTUBE_CLIENT(this.context.client);
-    let data = { context: { ...this.context, client }, query: query };
+    let data = { context: { ...this.context, client }, query: query, ...(params ? { params } : {}) };
 
     const response = await Http.post({
       url: `${constants.URLS.YT_BASE_API}/search?key=${this.key}`,
@@ -1024,7 +1025,7 @@ class Innertube {
     let page = nextFailed ? null : { id, ...this.parseVidPage(responseNext.data) };
     if (page) {
       onPage?.(page);
-      mobileNextRequest.then((mobileNext) => {
+      mobileNextRequest?.then((mobileNext) => {
         if (this.isHttpError(mobileNext)) return;
         page = { id, ...this.parseVidPage(responseNext.data, mobileNext.data) };
         onPage?.(page);
@@ -1148,8 +1149,8 @@ class Innertube {
     };
   }
 
-  async getSearchAsync(query) {
-    const search = await this.searchAsync(query);
+  async getSearchAsync(query, params = null) {
+    const search = await this.searchAsync(query, params);
     if (search.success == false)
       throw new Error(
         `Could not get search results: ${search.status_code} - ${search.message}`

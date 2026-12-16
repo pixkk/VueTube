@@ -112,6 +112,35 @@ export default {
   // window event asking the open player to jump to `detail` seconds
   SEEK_EVENT: "vuetube:seek",
 
+  // formValue of a search filter option -> its place in the protobuf of the search params:
+  // sort is field 1, the rest are fields of the filters message (field 2). "Any" options have none
+  SEARCH_FILTER_PARAMS: {
+    "sort_by=sort_by_view_count": { sort: 3 },
+    "search_filter=today": { field: 1, value: 2 },
+    "search_filter=week": { field: 1, value: 3 },
+    "search_filter=month": { field: 1, value: 4 },
+    "search_filter=year": { field: 1, value: 5 },
+    "search_filter=video": { field: 2, value: 1 },
+    "search_filter=channel": { field: 2, value: 2 },
+    "search_filter=playlist": { field: 2, value: 3 },
+    "search_filter=movie": { field: 2, value: 4 },
+    "search_filter=shorts": { field: 2, value: 9 },
+    "search_filter=long": { field: 3, value: 2 },
+    "search_filter=short_v2": { field: 3, value: 4 },
+    "search_filter=medium_v2": { field: 3, value: 5 },
+    "search_filter=hd": { field: 4, value: 1 },
+    "search_filter=cc": { field: 5, value: 1 },
+    "search_filter=creativecommons": { field: 6, value: 1 },
+    "search_filter=3d": { field: 7, value: 1 },
+    "search_filter=live": { field: 8, value: 1 },
+    "search_filter=purchased": { field: 9, value: 1 },
+    "search_filter=4k": { field: 14, value: 1 },
+    "search_filter=spherical": { field: 15, value: 1 },
+    "search_filter=location": { field: 23, value: 1 },
+    "search_filter=hdr": { field: 25, value: 1 },
+    "search_filter=partial_spherical": { field: 26, value: 1 },
+  },
+
   AUTHED_JSON_HEADER: () => {
     const headers = { "Content-Type": "application/json" };
     if (typeof localStorage !== "undefined") {
