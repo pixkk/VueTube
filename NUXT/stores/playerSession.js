@@ -18,6 +18,8 @@ export const usePlayerSessionStore = defineStore("playerSession", {
     upcoming: null,
     likes: null,
     dislikes: null,
+    // The rating set by the user while the video is open, over the one from /next
+    likeStatus: null,
     // The element has the first frame of the current video
     ready: false,
     // Height of the full-size player, so /watch can reserve the space under it
@@ -44,6 +46,7 @@ export const usePlayerSessionStore = defineStore("playerSession", {
       this.upcoming = null;
       this.likes = null;
       this.dislikes = null;
+      this.likeStatus = null;
       this.page = null;
       this.setThumbnail(null);
     },

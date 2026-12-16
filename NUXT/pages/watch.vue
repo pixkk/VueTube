@@ -245,7 +245,7 @@
               :disabled="item.disabled"
               @click="callMethodByName(item.actionName)"
             >
-              <v-icon :icon="item.icon" size="x-large" />
+              <v-icon :key="item.icon" :icon="item.icon" size="x-large" />
               <div
                 class="mt-1"
                 style="font-size: 0.6rem"
@@ -518,6 +518,7 @@ import Comments from "../components/Player/comments.vue";
 import LiveChat from "~/components/Player/liveChat.vue";
 import {useTheme} from "vuetify";
 import { usePlayerSessionStore } from "~/stores/playerSession";
+import { useAuthStore } from "~/stores/auth";
 
 // The video itself is loaded and played by the global player (components/globalPlayer.vue),
 // which keeps it going as a mini-player after this page is left. This page shows its details.
@@ -528,6 +529,7 @@ export default {
     return {
       theme,
       session: usePlayerSessionStore(),
+      authStore: useAuthStore(),
     }
   },
   components: {
@@ -565,21 +567,29 @@ export default {
       if (this.videoError) return this.videoError.recommendations || null;
       return this.loaded ? this.video.renderedData.recommendations : null;
     },
+    canRate() {
+      return this.authStore.isSignedIn
+        && !!this.video?.isTVResponse
+        && this.video.metadata.likesAllowed !== false;
+    },
+    likeStatus() {
+      return this.session.likeStatus || this.video?.metadata?.likeStatus || "INDIFFERENT";
+    },
     interactions() {
       return [
         {
           name: "Likes",
-          icon: "mdi-thumb-up-outline",
+          icon: this.likeStatus === "LIKE" ? "mdi-thumb-up" : "mdi-thumb-up-outline",
           actionName: "like",
           value: this.session.likes?.toLocaleString(),
-          disabled: true,
+          disabled: !this.canRate,
         },
         {
           name: "Dislikes",
-          icon: "mdi-thumb-down-outline",
+          icon: this.likeStatus === "DISLIKE" ? "mdi-thumb-down" : "mdi-thumb-down-outline",
           actionName: "dislike",
           value: this.session.dislikes?.toLocaleString(),
-          disabled: true,
+          disabled: !this.canRate,
         },
         {
           name: "Share",
@@ -669,6 +679,30 @@ export default {
       // using item.action in the v-for loop
       this[name]();
     },
+    like() {
+      this.rate("LIKE");
+    },
+    dislike() {
+      this.rate("DISLIKE");
+    },
+    // The same button again takes the rating back
+    async rate(status) {
+      if (!this.canRate || this.rating) return;
+      const previous = this.likeStatus;
+      const target = previous === status ? "INDIFFERENT" : status;
+      const videoId = this.video.id;
+      this.session.likeStatus = target;
+      this.rating = true;
+      try {
+        await this.$auth.ensureFreshToken();
+        await this.$youtube.rateVideo(videoId, { LIKE: "like", DISLIKE: "dislike", INDIFFERENT: "removelike" }[target]);
+      } catch (error) {
+        console.error(error);
+        if (this.session.videoId === videoId) this.session.likeStatus = previous;
+      } finally {
+        this.rating = false;
+      }
+    },
     async pip() {
       if (document.pictureInPictureElement) {
         // await document.exitPictureInPicture();
@@ -704,6 +738,7 @@ export default {
           },
         ],
         showMore: false,
+        rating: false,
         collabSheet: false,
         showComments: false,
         // share: false,

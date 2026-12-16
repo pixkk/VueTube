@@ -444,6 +444,20 @@ const SABR_CLIENT_NAME_IDS = {
     };
   }
 
+  // UMP part 69 of a live stream, one per track: where the media continues, e.g. after the
+  // streamer reconnected and a new broadcast (yt-broadcast:<id>.<n>-<start ms>) began.
+  //   field 1: { 1: { 6: broadcast id, 9: sequence number }, 2: track (1 audio, 2 video),
+  //              3: sequence number, 4: start { 1: ticks, 3: timescale } }
+  // Returns the start of that segment in ms, or 0.
+  function sabrParseLiveContinuationMs(data) {
+    const outer = sabrParseProtoVarintFields(data);
+    if (!(outer[1] instanceof Uint8Array)) return 0;
+    const f = sabrParseProtoVarintFields(outer[1]);
+    if (!(f[4] instanceof Uint8Array)) return 0;
+    const start = sabrParseProtoVarintFields(f[4]);
+    return start[1] > 0 && start[3] > 0 ? Math.round(start[1] / (start[3] / 1000)) : 0;
+  }
+
   // Reacts to a StreamProtectionStatus part (id 58) inside a parsed UMP response.
   // Our /player requests currently use the ANDROID client (no poToken attached), but the
   // SABR stream session itself can still demand one. On status >= 2 we mint a content-bound
@@ -1534,7 +1548,23 @@ const SABR_CLIENT_NAME_IDS = {
       }
 
       if (!newMediaAppended) {
-        if (isLive) {
+        // A gap in the live stream (the streamer reconnected): the server sends no media for
+        // the requested time, only where the stream goes on. Asking for the same time again
+        // gets the same empty answer, so move the request and the player past the gap.
+        const continuationMs = isLive
+          ? Math.max(0, ...parts.filter(p => p.partId === 69).map(p => sabrParseLiveContinuationMs(p.data)))
+          : 0;
+        if (continuationMs > currentPlayerTimeMs) {
+          console.warn('[SABR combined] Live gap, jumping from', currentPlayerTimeMs, 'to', continuationMs);
+          currentPlayerTimeMs = continuationMs;
+          // The buffered ranges sent to the server are continuous, a new one starts after the gap
+          liveRanges.audio = null;
+          liveRanges.video = null;
+          // The new broadcast may come with its own init segments
+          audioInitAppended = false;
+          videoInitAppended = false;
+          onLiveStart?.(continuationMs);
+        } else if (isLive) {
           // At the live edge there is simply nothing new yet; wait for the next segment.
           await new Promise(r => setTimeout(r, 1000));
         } else if (++emptyCount >= 5) {

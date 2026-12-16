@@ -474,6 +474,22 @@ class Innertube {
     return response.data;
   }
 
+  // rating: "like", "dislike" or "removelike" (back to neither)
+  async rateVideoAsync(videoId, rating) {
+    const response = this.wrapResponse(await Http.post({
+      url: `${constants.URLS.YT_BASE_API}/like/${rating}?key=${this.key}`,
+      data: {
+        context: { client: constants.INNERTUBE_CLIENT_TV(this.context.client) },
+        target: { videoId },
+      },
+      headers: constants.INNERTUBE_HEADER(this.context.client, true),
+    }).catch((error) => error));
+    if (!response.success) {
+      throw new Error(`Could not rate video: ${response.status_code} - ${response.message}`);
+    }
+    return response.data;
+  }
+
   canTranslateComments(source) {
     return source !== "tv" && this.isAuthedUser();
   }
@@ -1008,15 +1024,43 @@ class Innertube {
   // Likes from the TV transport controls
   extractTvLikes(responseNext) {
     const metadata = {};
-    try {
-      const likeBtn = responseNext.transportControls?.transportControlsRenderer?.buttons
-        ?.find((b) => b.type === "TRANSPORT_CONTROLS_BUTTON_TYPE_LIKE_BUTTON")
-        ?.button?.likeButtonRenderer;
-      if (likeBtn) {
-        metadata.likes = likeBtn.likeCount.toLocaleString();
-        metadata.likesShort = likeBtn?.likeCountWithLikeText?.simpleText || metadata.likes;
+    // The like button of the video wherever it is (not the one of the RD playlist)
+    const likeButtons = [];
+    const collect = (node) => {
+      if (!node || typeof node !== "object") return;
+      if (node.likeButtonRenderer) likeButtons.push(node.likeButtonRenderer);
+      Object.values(node).forEach(collect);
+    };
+    collect(responseNext.transportControls);
+    collect(responseNext.contents);
+    const likeBtn = likeButtons.find((button) => button.target?.videoId);
+    const videoId = likeBtn?.target?.videoId;
+
+    if (likeBtn?.likeCount !== undefined) {
+      metadata.likes = likeBtn.likeCount.toLocaleString();
+      // Which of the texts holds the count depends on the rating of the user; the others say "Like"
+      metadata.likesShort = [likeBtn.likeCountText, likeBtn.likeCountWithLikeText, likeBtn.likeCountWithUnlikeText]
+        .map((text) => text?.simpleText)
+        .find((text) => /\d/.test(text || "")) || metadata.likes;
+    }
+
+    // LIKE, DISLIKE or INDIFFERENT: the rating of the signed-in user. The entity first: its key
+    // is the one of the button or a protobuf in base64 with the video id in it
+    const keyHasVideo = (key) => {
+      if (!key || !videoId) return false;
+      try {
+        return atob(decodeURIComponent(key).replace(/-/g, "+").replace(/_/g, "/")).includes(videoId);
+      } catch {
+        return false;
       }
-    } catch (e) {}
+    };
+    const entity = (responseNext.frameworkUpdates?.entityBatchUpdate?.mutations || [])
+      .map((mutation) => mutation.payload?.likeStatusEntity)
+      .filter(Boolean)
+      .find((entity) => (likeBtn?.likeStatusEntityKey && entity.key === likeBtn.likeStatusEntityKey) || keyHasVideo(entity.key));
+    const likeStatus = entity?.likeStatus || likeBtn?.likeStatus;
+    if (likeStatus) metadata.likeStatus = likeStatus;
+    if (likeBtn) metadata.likesAllowed = likeBtn.likesAllowed !== false;
     return metadata;
   }
 

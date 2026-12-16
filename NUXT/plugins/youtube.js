@@ -239,6 +239,10 @@ const innertubeModule = {
     return await InnertubeAPI.performCommentActionAsync(action, source);
   },
 
+  async rateVideo(videoId, rating) {
+    return await InnertubeAPI.rateVideoAsync(videoId, rating);
+  },
+
   canTranslateComments(source) {
     return !!InnertubeAPI?.canTranslateComments(source);
   },
