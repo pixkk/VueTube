@@ -9,4 +9,6 @@
 
 <script setup>
 import GlobalPlayer from "~/components/globalPlayer.vue";
+
+onMounted(() => document.addEventListener("dragstart", (event) => event.preventDefault()));
 </script>
