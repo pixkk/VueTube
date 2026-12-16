@@ -914,6 +914,32 @@ class Innertube {
     };
   }
 
+  buildMobileVideoMetadata(section) {
+    const contents = section?.contents || [];
+    const meta = contents.find((c) => c.videoMetadataViewModel)?.videoMetadataViewModel;
+    if (!meta) return section;
+    const subtitle = meta.videoSubtitle?.videoSubtitleViewModel;
+    const viewsText = subtitle?.viewCount?.content || "";
+    const dateText = subtitle?.dateA11yLabel || subtitle?.date?.content || "";
+    return {
+      contents: [
+        {
+          slimVideoInformationRenderer: {
+            title: { runs: [{ text: meta.title?.content || "" }] },
+            collapsedSubtitle: {
+              runs: [
+                { text: viewsText },
+                ...(dateText ? [{ text: " • " }, { text: dateText }] : []),
+              ],
+            },
+            expandedSubtitle: { runs: [{ text: dateText }] },
+          },
+        },
+        ...contents,
+      ],
+    };
+  }
+
   findSlimTitle(vidMetadata) {
     let title;
     vidMetadata?.contents?.forEach((content) => {
@@ -942,17 +968,16 @@ class Innertube {
   extractMobileLikes(vidMetadata) {
     const metadata = {};
     vidMetadata?.contents?.forEach((content) => {
-      let likesCount = content?.slimVideoActionBarRenderer?.buttons[0].slimMetadataButtonRenderer.button.segmentedLikeDislikeButtonViewModel.likeButtonViewModel.likeButtonViewModel.toggleButtonViewModel.toggleButtonViewModel.defaultButtonViewModel.buttonViewModel.accessibilityText;
-      if (likesCount !== undefined) {
-        likesCount = likesCount.replaceAll(/\D+/gm, "");
-        likesCount = parseInt(likesCount);
-        metadata.likes = likesCount.toLocaleString();
-      }
+      const likeButton = content?.slimVideoActionBarRenderer?.buttons[0].slimMetadataButtonRenderer.button.segmentedLikeDislikeButtonViewModel.likeButtonViewModel.likeButtonViewModel
+        || content?.compactifyVideoActionBarViewModel?.buttons?.[0]?.buttonViewModel?.likeButtonViewModel;
+      const likesText = likeButton?.toggleButtonViewModel?.toggleButtonViewModel?.defaultButtonViewModel?.buttonViewModel?.accessibilityText;
+      const likesCount = parseInt(likesText?.replaceAll(/\D+/gm, ""));
+      if (!isNaN(likesCount)) metadata.likes = likesCount.toLocaleString();
     });
     return metadata;
   }
 
-  extractChannelInfo(isTVResponse, tvOwner, ownerData) {
+  extractChannelInfo(isTVResponse, tvOwner, vidMetadata) {
     if (isTVResponse) {
       return {
         channelName: tvOwner?.title?.simpleText || tvOwner?.title?.runs.map(r => r.text).join('') || "",
@@ -961,11 +986,24 @@ class Innertube {
         channelImg: tvOwner?.thumbnail?.thumbnails?.[0]?.url || "",
       };
     }
+    const ownerData = vidMetadata?.contents?.find((content) => content.slimOwnerRenderer)?.slimOwnerRenderer;
+    if (ownerData) {
+      return {
+        channelName: ownerData.title?.runs?.[0]?.text || "",
+        channelSubs: ownerData.collapsedSubtitle?.runs?.[0]?.text || "",
+        channelUrl: rendererUtils.getNavigationEndpoints(ownerData.navigationEndpoint),
+        channelImg: ownerData.thumbnail?.thumbnails?.[0]?.url || "",
+      };
+    }
+    const channelBar = vidMetadata?.contents
+      ?.find((content) => content.compactifyVideoActionBarViewModel)
+      ?.compactifyVideoActionBarViewModel.channelBar?.compactChannelBarViewModel
+      ?.channelBarHeader?.channelBarHeaderViewModel;
     return {
-      channelName: ownerData?.title?.runs?.[0]?.text || "",
-      channelSubs: ownerData?.collapsedSubtitle?.runs?.[0]?.text || "",
-      channelUrl: rendererUtils.getNavigationEndpoints(ownerData?.navigationEndpoint),
-      channelImg: ownerData?.thumbnail?.thumbnails?.[0]?.url || "",
+      channelName: channelBar?.title || "",
+      channelSubs: channelBar?.titleAccessibilityText?.replace(channelBar.title, "").trim() || channelBar?.subtitle || "",
+      channelUrl: rendererUtils.getNavigationEndpoints(channelBar?.onTap?.innertubeCommand),
+      channelImg: channelBar?.avatar?.avatarViewModel?.image?.sources?.[0]?.url || "",
     };
   }
 
@@ -1059,17 +1097,14 @@ class Innertube {
 
     const vidMetadata = isTVResponse
       ? this.buildTvVideoMetadata(tvVidMeta, mobileNext)
-      : columnUI.contents.find(
+      : this.buildMobileVideoMetadata(columnUI.contents.find(
         (content) => content.slimVideoMetadataSectionRenderer
-      )?.slimVideoMetadataSectionRenderer;
+      )?.slimVideoMetadataSectionRenderer);
 
     const tvPivotSectionList = responseNext.contents?.singleColumnWatchNextResults?.pivot?.sectionListRenderer;
     const recommendations = this.extractRecommendations(responseNext);
 
     const tvOwner = isTVResponse ? tvVidMeta.owner?.videoOwnerRenderer : null;
-    const ownerData = isTVResponse
-      ? null
-      : vidMetadata?.contents?.find((content) => content.slimOwnerRenderer)?.slimOwnerRenderer;
 
     const collaborators = this.extractCollaborators(responseNext, mobileNext);
     const tvCommentsToken = isTVResponse ? tvCommentsContinuation(responseNext) : null;
@@ -1078,7 +1113,7 @@ class Innertube {
       title: isTVResponse
         ? (tvVidMeta.title?.runs?.[0]?.text || "")
         : this.findSlimTitle(vidMetadata),
-      ...this.extractChannelInfo(isTVResponse, tvOwner, ownerData),
+      ...this.extractChannelInfo(isTVResponse, tvOwner, vidMetadata),
       collaborators: collaborators.length > 1 ? collaborators : [],
       nextVideo: this.extractNextVideo(responseNext, isTVResponse, recommendations),
       // The TV view count replaces the /player one
