@@ -175,8 +175,8 @@ export default {
     // ---   Import Twemoji   ---///
     [
       "//unpkg.com/twemoji@latest/dist/twemoji.min.js",
-      "https://cdn.jsdelivr.net/npm/hls.js@1",
-      "https://cdn.dashjs.org/latest/dash.all.min.js",
+      // "https://cdn.jsdelivr.net/npm/hls.js@1",
+      // "https://cdn.dashjs.org/latest/dash.all.min.js",
     ].forEach((src) => {
       // the layout can be mounted again, don't stack duplicate tags in <head>
       if (document.querySelector(`script[src="${src}"]`)) return;

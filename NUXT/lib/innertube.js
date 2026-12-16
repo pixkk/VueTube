@@ -1164,8 +1164,8 @@ class Innertube {
       storyboards: responseInfo.storyboards?.playerStoryboardSpecRenderer?.spec || null,
       availableResolutions: resolutions,
       availableResolutionsAdaptive: resolutions,
-      hls: streamingData?.hlsManifestUrl || null,
-      dash: streamingData?.dashManifestUrl || null,
+      // hls: streamingData?.hlsManifestUrl || null,
+      // dash: streamingData?.dashManifestUrl || null,
       metadata: {
         ustreamerConfig: responseInfo?.playerConfig?.mediaCommonConfig?.mediaUstreamerRequestConfig?.videoPlaybackUstreamerConfig || null,
         serverAbrStreamingUrl: this.decodeSabrUrl(streamingData?.serverAbrStreamingUrl || null),

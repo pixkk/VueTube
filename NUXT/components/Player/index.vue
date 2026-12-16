@@ -33,7 +33,7 @@
       }"
         mediagroup="vuetubecute"
         width="100%"
-        :src="hls || dash || !vidSrc ? undefined : vidSrc"
+        :src="/* hls || dash || */ !vidSrc ? undefined : vidSrc"
         style="transition: filter 0.15s ease-in-out, transform 0.15s linear; vertical-align: middle;"
         :height="isFullscreen ? '100%' : 'auto'"
         :class="
@@ -343,7 +343,7 @@
         />
         <v-spacer />
         <quality
-          v-if="$refs.player && $refs.player.currentSrc && (!hls || !dash)"
+          v-if="$refs.player && $refs.player.currentSrc /* && (!hls || !dash) */"
           :sources="sources"
           :audioSources="audioSources"
           :current-source="$refs.player"
@@ -545,13 +545,13 @@ export default {
       watched: 0,
       vidSrc: "",
       // audSrc: "",
-      hls: null,
-      dash: null,
+      // hls: null,
+      // dash: null,
       isLive: null,
       liveWindow: null, // { minSec, maxSec, headSequenceNumber, videoId } from SABR LiveMetadata
       liveNoDvr: false, // live stream without rewindable history: seekbar pinned to the end
-      hlsStream: null,
-      dashStream: null,
+      // hlsStream: null,
+      // dashStream: null,
       isVerticalVideo: false, // maybe rename(refactor everywhere used) to isShort
       bufferingDetected: false,
       videoEnded: false,
@@ -761,8 +761,8 @@ export default {
       this.sources = [...this.streams];
       this.audioSources = [];
       this.isMusic = false;
-      this.hls = null;
-      this.dash = null;
+      // this.hls = null;
+      // this.dash = null;
       this.liveWindow = null;
       this.currentVideoFormat = null;
       this.currentAudioFormat = null;
@@ -1027,18 +1027,18 @@ export default {
       this.isLive = this.video.isLive;
       this.liveNoDvr = !!this.video.isLive && this.video.isLiveDvrEnabled === false;
 
-      if (this.isLive) {
-        this.hls = this.video.hls;
-        this.dash = this.video.dash;
-        if (this.hls) {
-          this.hlsStream = new Hls();
-          this.hlsStream.loadSource(this.hls);
-          this.hlsStream.attachMedia(this.vid);
-        } else if (this.dash) {
-          this.dashStream = dashjs.MediaPlayer().create();
-          this.dashStream.initialize(this.vid, this.dash, true);
-        }
-      }
+      // if (this.isLive) {
+      //   this.hls = this.video.hls;
+      //   this.dash = this.video.dash;
+      //   if (this.hls) {
+      //     this.hlsStream = new Hls();
+      //     this.hlsStream.loadSource(this.hls);
+      //     this.hlsStream.attachMedia(this.vid);
+      //   } else if (this.dash) {
+      //     this.dashStream = dashjs.MediaPlayer().create();
+      //     this.dashStream.initialize(this.vid, this.dash, true);
+      //   }
+      // }
 
       if (
         this.video.metadata?.ustreamerConfig &&
@@ -1057,10 +1057,10 @@ export default {
       // The end of the previous video leaves the controls shown with no timer to hide them
       clearTimeout(this.controls);
       this.controls = false;
-      if (this.hlsStream) this.hlsStream.destroy();
-      if (this.dashStream) this.dashStream.reset();
-      this.hlsStream = null;
-      this.dashStream = null;
+      // if (this.hlsStream) this.hlsStream.destroy();
+      // if (this.dashStream) this.dashStream.reset();
+      // this.hlsStream = null;
+      // this.dashStream = null;
       if (this.xhr) this.xhr.abort();
       if (this.bufferingDetected) clearTimeout(this.bufferingDetected);
       this.bufferingDetected = false;
@@ -1489,9 +1489,9 @@ export default {
       this.$refs.player.currentTime = time;
       this.$refs.player.playbackRate = speed;
       // this.$refs.audio.playbackRate = speed;
-      this.hls = false;
-      this.dash = false;
-      this.hlsStream = null;
+      // this.hls = false;
+      // this.dash = false;
+      // this.hlsStream = null;
     },
     audioQualityInfoHandler(q) {
       localStorage.setItem("audioQuality", q.itag);
@@ -1521,9 +1521,9 @@ export default {
       this.$refs.player.load();
       this.$refs.player.currentTime = time;
       this.$refs.player.playbackRate = speed;
-      this.hls = false;
-      this.dash = false;
-      this.hlsStream = null;
+      // this.hls = false;
+      // this.dash = false;
+      // this.hlsStream = null;
     },
     chooseCaptions(track) {
       this.$store.commit("player/setCaptions", track.baseUrl != null ? track : null);
