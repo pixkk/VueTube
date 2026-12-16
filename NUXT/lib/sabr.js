@@ -1501,6 +1501,10 @@ const SABR_CLIENT_NAME_IDS = {
 
       const segments = sabrExtractMedia(parts);
       let newMediaAppended = false;
+      // The player can only play where both tracks are buffered, and a live audio segment may
+      // start a few ms after its video segment: the playhead must go to the later of the two.
+      const firstMediaStartMs = (itag) => segments.find(s => s.itag === itag && !s.isInitSeg)?.startMs || 0;
+      const playableStartMs = Math.max(firstMediaStartMs(audioItag), firstMediaStartMs(videoItag));
 
       for (const seg of segments) {
         if (seg.itag === audioItag) {
@@ -1527,15 +1531,15 @@ const SABR_CLIENT_NAME_IDS = {
           // the live edge. Follow the server: move the player to where the media really is.
           if (isLive && !liveSnapChecked && !seg.isInitSeg) {
             liveSnapChecked = true;
+            const startMs = Math.max(seg.startMs, playableStartMs);
             if (Math.abs(seg.startMs - currentPlayerTimeMs) > 15000) {
               currentPlayerTimeMs = seg.startMs;
-              onLiveStart?.(seg.startMs);
+              onLiveStart?.(startMs);
             } else if (seg.startMs > 0) {
               // The playhead was placed by estimate (head - 10 s); if it falls outside the first
               // segment, the player waits for data that never comes there.
               const t = component?.$refs.player?.currentTime;
-              const segStartSec = seg.startMs / 1000;
-              if (!(t >= segStartSec && t < segStartSec + seg.durationMs / 1000)) onLiveStart?.(seg.startMs);
+              if (!(t >= startMs / 1000 && t < (seg.startMs + seg.durationMs) / 1000)) onLiveStart?.(startMs);
             }
           }
           // Prefer the real timeline position over summing durations: a missing/default
@@ -1740,6 +1744,30 @@ const SABR_CLIENT_NAME_IDS = {
     };
     videoSB.addEventListener('updateend', applyPendingDuration);
     audioSB.addEventListener('updateend', applyPendingDuration);
+
+    // The media element does not play over a hole: a playhead a few ms before the buffered
+    // range (tracks starting apart, a live gap) waits forever. Step into the range instead.
+    const jumpSmallGap = () => {
+      const el = component.$refs.player;
+      if (!el || signal?.aborted) return;
+      const t = el.currentTime;
+      const buf = el.buffered;
+      for (let i = 0; i < buf.length; i++) {
+        if (t >= buf.start(i) && t < buf.end(i)) return;
+        if (buf.start(i) > t) {
+          if (buf.start(i) - t < 1) {
+            component.isInternalSeek = true;
+            el.currentTime = buf.start(i) + 0.01;
+          }
+          return;
+        }
+      }
+    };
+    videoSB.addEventListener('updateend', jumpSmallGap);
+    audioSB.addEventListener('updateend', jumpSmallGap);
+    const playerEl = component.$refs.player;
+    playerEl?.addEventListener('waiting', jumpSmallGap);
+    signal?.addEventListener('abort', () => playerEl?.removeEventListener('waiting', jumpSmallGap));
 
     const appendVideo = makeAppendQueue(videoSB);
     const appendAudio = makeAppendQueue(audioSB);
