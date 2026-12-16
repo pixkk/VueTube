@@ -143,3 +143,23 @@ body::after {
     calc(8px + env(safe-area-inset-bottom))
     calc(8px + env(safe-area-inset-left));
 }
+
+/* Sheets opened in the area under the player of /watch (useWatchPanel) fill that area
+   instead of rising from the bottom of the screen. */
+.watch-panel > .v-overlay__content.watch-panel__content {
+  height: 100%;
+  max-height: 100% !important;
+}
+.watch-panel > .v-overlay__content.watch-panel__content > .v-card {
+  height: 100%;
+  overflow-y: auto;
+}
+/* closeWatchPanels(): the sheets are hidden at once and go without their closing animation */
+.watch-panels--instant {
+  visibility: hidden !important;
+}
+.watch-panels--instant * {
+  visibility: hidden !important;
+  transition: none !important;
+  animation: none !important;
+}

@@ -20,6 +20,10 @@ export const usePlayerSessionStore = defineStore("playerSession", {
     dislikes: null,
     // The rating set by the user while the video is open, over the one from /next
     likeStatus: null,
+    // The player is in fullscreen
+    fullscreen: false,
+    // Raised to close the sheets under the player (closeWatchPanels)
+    panelCloseRequest: 0,
     // The element has the first frame of the current video
     ready: false,
     // Height of the full-size player, so /watch can reserve the space under it

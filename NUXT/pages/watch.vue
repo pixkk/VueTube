@@ -53,6 +53,9 @@
       </div>
     </div>
 
+    <div id="watch-lower">
+    <!-- Sheets of this page and of the player open here, under the player (useWatchPanel) -->
+    <div id="watch-panels" />
     <div
       id="content-container"
       :class="{
@@ -64,25 +67,15 @@
         <div
           v-ripple
           class="d-flex justify-space-between align-start px-4 pt-4 w-100"
-          @click="showMore = !showMore"
+          @click="showMore = true"
         >
-          <div
-            class="w-100"
-            :class="{ 'title-fade': !showMore, }"
-            :style="
-              showMore
-                ? 'white-space: normal; overflow-wrap: break-word; word-break: break-word;'
-                : 'overflow: hidden; white-space: nowrap;'
-            "
-          >
+          <div class="w-100 title-fade" style="overflow: hidden; white-space: nowrap">
             <span
               v-emoji="video.title"
-              :class="{ 'text-wrap': showMore }"
               style="font-size: 0.95rem; line-height: 1.15rem; font-weight: bold"
             />
           </div>
-          <v-icon v-if="showMore" class="ml-4">mdi-chevron-up</v-icon>
-          <v-icon v-else class="ml-4">mdi-chevron-down</v-icon>
+          <v-icon class="ml-4">mdi-chevron-down</v-icon>
         </div>
 
         <div class="d-flex flex-column px-4 mb-1">
@@ -107,7 +100,6 @@
               v-text="video.channelSubs + ''"
             />
             <div
-              v-if="!showMore"
               style="font-size: 0.75rem; overflow: hidden; white-space: nowrap; width: 100%;"
               class="background--text title-fade"
               :class="
@@ -257,6 +249,7 @@
 
             <v-bottom-sheet
               v-model="moreMenu"
+              v-bind="panel"
               style="z-index: 777777"
             >
               <template #activator="{ props: activatorProps }">
@@ -304,7 +297,7 @@
           </div>
         </v-card>
 
-        <v-bottom-sheet v-model="collabSheet" style="z-index: 777777">
+        <v-bottom-sheet v-model="collabSheet" v-bind="panel" style="z-index: 777777">
           <v-card class="bg-background">
             <div
               class="d-flex align-center px-4 py-2"
@@ -358,31 +351,45 @@
       />
 
       <!-- Description -->
-      <div v-if="showMore">
-        <div class="scroll-y ma-4 pt-1">
+      <v-bottom-sheet v-if="loaded" v-model="showMore" v-bind="panel" style="z-index: 777777">
+        <v-card
+          class="bg-background d-flex flex-column"
+          :style="panel.attach ? { height: '100%' } : { maxHeight: '70vh' }"
+        >
           <div
-            class="mb-4">
-            <template
-              v-for="text in video.metadata.contents.find(
-                  (content) => content.slimVideoInformationRenderer
-                ).slimVideoInformationRenderer.collapsedSubtitle.runs"
-            >{{ text.text }}</template
-            >
+            class="d-flex align-center px-4 py-2"
+            v-touch="{
+              down: () => (showMore = false),
+            }"
+          >
+            <span class="text-subtitle-2">Description</span>
+            <v-spacer />
+            <v-btn elevation="0" icon variant="text" size="small" @click="showMore = false">
+              <v-icon>mdi-close</v-icon>
+            </v-btn>
           </div>
+          <v-divider />
+          <div class="pa-4" style="flex: 1 1 0; min-height: 0; overflow-y: auto">
+            <div
+              v-emoji="video.title"
+              class="mb-2"
+              style="font-size: 1.05rem; line-height: 1.35rem; font-weight: bold; overflow-wrap: break-word"
+            />
+            <div class="mb-4 caption">
+              <template
+                v-for="text in video.metadata.contents.find(
+                    (content) => content.slimVideoInformationRenderer
+                  )?.slimVideoInformationRenderer.collapsedSubtitle.runs"
+              >{{ text.text }}</template>
+            </div>
 
-          <slim-video-description-renderer
-            :render="video.renderedData.description"
-            :additionalInfo="video.metadata"
-          />
-        </div>
-      </div>
-
-      <v-divider
-        v-if="
-          showMore &&
-          (!$store.state.tweaks.roundTweak || !$store.state.tweaks.roundWatch)
-        "
-      />
+            <slim-video-description-renderer
+              :render="video.renderedData.description"
+              :additionalInfo="video.metadata"
+            />
+          </div>
+        </v-card>
+      </v-bottom-sheet>
 
       <live-chat
         v-if="loaded && (video.liveChat || video.isLive)"
@@ -477,6 +484,7 @@
         }"
       />
     </div>
+    </div>
     <v-dialog v-model="saveDialog" width="500">
       <v-card
         class="rounded-lg"
@@ -519,17 +527,32 @@ import LiveChat from "~/components/Player/liveChat.vue";
 import {useTheme} from "vuetify";
 import { usePlayerSessionStore } from "~/stores/playerSession";
 import { useAuthStore } from "~/stores/auth";
+import { useWatchPanel } from "~/composables/useWatchPanel";
 
 // The video itself is loaded and played by the global player (components/globalPlayer.vue),
 // which keeps it going as a mini-player after this page is left. This page shows its details.
 export default {
   setup() {
     const theme = useTheme()
+    // Sheets of this page, opened under the player
+    const showMore = ref(false);
+    const moreMenu = ref(false);
+    const collabSheet = ref(false);
+    const closeSheets = () => {
+      showMore.value = false;
+      moreMenu.value = false;
+      collabSheet.value = false;
+    };
 
     return {
       theme,
       session: usePlayerSessionStore(),
       authStore: useAuthStore(),
+      showMore,
+      moreMenu,
+      collabSheet,
+      closeSheets,
+      panel: useWatchPanel(closeSheets),
     }
   },
   components: {
@@ -613,6 +636,7 @@ export default {
       handler(newRt, oldRt) {
         if (newRt.path === "/watch" && newRt.query.v && newRt.query.v != oldRt.query.v) {
           Object.assign(this.$data, this.initializeState());
+          this.closeSheets();
           this.resetPage();
         }
       },
@@ -728,7 +752,6 @@ export default {
 
     initializeState() {
       return {
-        moreMenu: false,
         moreMenuItems: [
           {
             name: "PiP",
@@ -737,9 +760,7 @@ export default {
             disabled: true,
           },
         ],
-        showMore: false,
         rating: false,
-        collabSheet: false,
         showComments: false,
         // share: false,
         backHierarchy: [],
@@ -829,6 +850,20 @@ export default {
   overflow: hidden;
   display: flex;
   flex-direction: column;
+}
+
+#watch-lower {
+  flex: 1 1 0;
+  min-height: 0;
+  position: relative;
+}
+
+#watch-panels {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  overflow: hidden;
+  pointer-events: none;
 }
 
 #content-container {

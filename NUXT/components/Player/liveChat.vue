@@ -1,6 +1,10 @@
 <template>
   <div>
-    <v-bottom-sheet v-model="sheet" style="z-index: 777777">
+    <v-bottom-sheet
+      v-model="sheet"
+      v-bind="panel"
+      style="z-index: 777777"
+    >
       <template #activator="{ props: activatorProps }">
         <v-card
           v-ripple
@@ -34,7 +38,7 @@
         </v-card>
       </template>
 
-      <v-card class="bg-background d-flex flex-column" style="height: 70vh; flex: 0 0 auto">
+      <v-card class="bg-background d-flex flex-column" :style="{ height: panel.attach ? '100%' : '70vh', flex: '0 0 auto' }">
         <div
           v-touch="{ down: () => (sheet = false) }"
           class="d-flex align-center px-4 py-2"
@@ -125,13 +129,15 @@
 
 <script>
 import { useTheme } from "vuetify";
+import { useWatchPanel } from "~/composables/useWatchPanel";
 import backType from "~/lib/classes/backType";
 import LiveChatMessage from "./liveChatMessage.vue";
 
 export default {
   components: { LiveChatMessage },
   setup() {
-    return { theme: useTheme() };
+    const sheet = ref(false);
+    return { theme: useTheme(), sheet, panel: useWatchPanel(() => (sheet.value = false)) };
   },
   props: {
     videoId: { type: String, required: true },
@@ -143,7 +149,6 @@ export default {
   data() {
     return {
       lang: this.$lang("liveChat"),
-      sheet: false,
       resolvedChat: this.chat,
       continuation: null,
       views: [],

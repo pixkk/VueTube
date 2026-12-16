@@ -3,6 +3,7 @@
   <div>
     <v-bottom-sheet
       v-model="sheet"
+      v-bind="panel"
       style="z-index: 777777;"
     >
       <template #activator="{ props: activatorProps }">
@@ -36,9 +37,9 @@
           <v-icon size="small">mdi-unfold-more-horizontal</v-icon>
         </v-card>
       </template>
-      <v-card class="bg-background"
-      :style="{
-            minHeight: 60 + 'vh',}"
+      <v-card
+        class="bg-background d-flex flex-column"
+        :style="panel.attach ? { height: '100%' } : { minHeight: '60vh' }"
       >
         <div
           class="d-flex align-center px-4 py-2"
@@ -57,7 +58,7 @@
         </div>
         <v-divider/>
         <v-card-text
-          style="max-height: 60vh; overflow-y: auto;"
+          :style="panel.attach ? 'flex: 1 1 0; min-height: 0; overflow-y: auto;' : 'max-height: 60vh; overflow-y: auto;'"
           class="pa-0 d-flex flex-column"
         >
           <mainCommentRenderer
@@ -73,12 +74,14 @@
 </template>
 <script>
 import {useTheme} from "vuetify";
+import { useWatchPanel } from "~/composables/useWatchPanel";
 import MainCommentRenderer from "../Comments/mainCommentRenderer.vue";
 
 export default {
   components: {MainCommentRenderer},
   setup() {
-    return { theme: useTheme() };
+    const sheet = ref(false);
+    return { theme: useTheme(), sheet, panel: useWatchPanel(() => (sheet.value = false)) };
   },
   props: {
     // { title, count } of the comments section
@@ -92,8 +95,5 @@ export default {
       type: String,
     },
   },
-  data: () => ({
-    sheet: false,
-  }),
 }
 </script>

@@ -234,6 +234,10 @@ export default {
   },
 
   watch: {
+    // The sheets of the player open under it, but over the screen in fullscreen
+    isFullscreen(value) {
+      this.session.fullscreen = value;
+    },
     miniControls() {
       this.scheduleMiniControlsHide();
     },

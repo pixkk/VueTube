@@ -460,6 +460,7 @@ import { Capacitor } from "@capacitor/core";
 // import { convertTranscriptToVTT } from "~/lib/utils";
 import $youtube from "~/lib/innertube";
 import sabr from "~/lib/sabr";
+import { closeWatchPanels } from "~/composables/useWatchPanel";
 import Endscreen from "./endscreen.vue";
 import {convertTranscriptToVTT} from "../../lib/utils";
 import {loadCaptions, activeCues, renderCues} from "../../lib/captions";
@@ -1750,7 +1751,17 @@ export default {
         // Nothing more we can do here.
       }
     },
-    enterFullscreen(force) {
+    // The sheets under the player are closed first, fullscreen starts once they are gone
+    async enterFullscreen(force) {
+      if (this._enteringFullscreen) return;
+      this._enteringFullscreen = true;
+      try {
+        await closeWatchPanels();
+      } finally {
+        this._enteringFullscreen = false;
+      }
+      // Rotation fires both the orientation and the media query events
+      if (this.isFullscreen || this.mini) return;
       if (force) {
         this.fullscreenLock = true;
         // screen.orientation.lock() can throw synchronously (or reject) on

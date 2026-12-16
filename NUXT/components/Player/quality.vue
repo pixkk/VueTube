@@ -27,12 +27,12 @@
         <v-divider />
 
         <v-tabs v-model="tab" class="w-100">
-          <v-tab class="flex-grow-1">Video</v-tab>
-          <v-tab class="flex-grow-1">Audio</v-tab>
+          <v-tab :value="0" class="flex-grow-1">Video</v-tab>
+          <v-tab :value="1" class="flex-grow-1">Audio</v-tab>
         </v-tabs>
 
         <v-window v-model="tab" v-touch="{ left: nextTab, right: prevTab }">
-          <v-window-item>
+          <v-window-item :value="0">
             <v-card-text style="max-height: 50vh; overflow-y: auto; height: 50vh" class="pa-0 d-flex flex-column">
               <v-list-item
                 v-for="src in sources"
@@ -69,7 +69,7 @@
             </v-card-text>
           </v-window-item>
 
-          <v-window-item>
+          <v-window-item :value="1">
               <v-card-text style="max-height: 50vh; overflow-y: auto; height: 50vh" class="pa-0 d-flex flex-column">
                 <v-list-item
                   v-for="src in audioSources"
