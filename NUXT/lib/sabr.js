@@ -1349,6 +1349,18 @@ const SABR_CLIENT_NAME_IDS = {
     let liveSnapChecked = false;
     let lastAudioSeq = -1;
     let lastVideoSeq = -1;
+    // Live: what this session already received, per track. Without it the server answers
+    // a player_time_ms at a segment boundary with the segment it already sent.
+    const liveRanges = { audio: null, video: null };
+    const trackLiveRange = (key, itag, xtags, seg) => {
+      const r = liveRanges[key];
+      if (!r) {
+        liveRanges[key] = { itag, xtags, startTimeMs: seg.startMs, durationMs: seg.durationMs, startSegmentIndex: seg.sequenceNumber, endSegmentIndex: seg.sequenceNumber };
+        return;
+      }
+      r.durationMs = seg.startMs > 0 ? seg.startMs + seg.durationMs - r.startTimeMs : r.durationMs + seg.durationMs;
+      r.endSegmentIndex = seg.sequenceNumber;
+    };
     const spsState = { poTokenAttempted: false };
     const sabrContextState = _sabrCreateContextState();
     // await sabrPrefetchPoToken(videoId, spsState);
@@ -1366,6 +1378,7 @@ const SABR_CLIENT_NAME_IDS = {
         audioItag, videoItag,
         audioXtags, videoXtags,
         combined: true,
+        bufferedRanges: isLive ? [liveRanges.audio, liveRanges.video].filter(Boolean) : [],
         hl: clientHl,
         osName: clientOsName,
         osVersion: clientOsVersion,
@@ -1483,6 +1496,7 @@ const SABR_CLIENT_NAME_IDS = {
           } else {
             if (seg.sequenceNumber !== undefined && seg.sequenceNumber <= lastAudioSeq) continue;
             if (seg.sequenceNumber !== undefined) lastAudioSeq = seg.sequenceNumber;
+            if (isLive) trackLiveRange('audio', audioItag, audioXtags, seg);
           }
           await onAudioChunk(seg.data, seg.durationMs);
           newMediaAppended = true;
@@ -1493,6 +1507,7 @@ const SABR_CLIENT_NAME_IDS = {
           } else {
             if (seg.sequenceNumber !== undefined && seg.sequenceNumber <= lastVideoSeq) continue;
             if (seg.sequenceNumber !== undefined) lastVideoSeq = seg.sequenceNumber;
+            if (isLive) trackLiveRange('video', videoItag, videoXtags, seg);
           }
           // Live streams without a DVR window ignore player_time_ms and always answer with
           // the live edge. Follow the server: move the player to where the media really is.
@@ -1501,6 +1516,12 @@ const SABR_CLIENT_NAME_IDS = {
             if (Math.abs(seg.startMs - currentPlayerTimeMs) > 15000) {
               currentPlayerTimeMs = seg.startMs;
               onLiveStart?.(seg.startMs);
+            } else if (seg.startMs > 0) {
+              // The playhead was placed by estimate (head - 10 s); if it falls outside the first
+              // segment, the player waits for data that never comes there.
+              const t = component?.$refs.player?.currentTime;
+              const segStartSec = seg.startMs / 1000;
+              if (!(t >= segStartSec && t < segStartSec + seg.durationMs / 1000)) onLiveStart?.(seg.startMs);
             }
           }
           // Prefer the real timeline position over summing durations: a missing/default
