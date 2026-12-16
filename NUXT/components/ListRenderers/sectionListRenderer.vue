@@ -1,7 +1,7 @@
 <template>
   <div>
     <v-list-item
-      v-for="(renderer, index) in render.contents"
+      v-for="(renderer, index) in render?.contents"
       :key="index"
       class="pa-0 min-height-0"
     >

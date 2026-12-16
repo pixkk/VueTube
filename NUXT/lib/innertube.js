@@ -310,6 +310,23 @@ class Innertube {
     }).catch((error) => error);
   }
 
+  async getPlaylistFirstVideoAsync(playlistId) {
+    const response = await this.browseAsync("playlistPage", { browseId: `VL${playlistId}` });
+    if (!response.success)
+      throw new Error(`Could not open playlist: ${response.status_code} - ${response.message}`);
+    const find = (node) => {
+      if (!node || typeof node !== "object") return null;
+      if (node.watchEndpoint?.videoId && node.watchEndpoint.playlistId === playlistId)
+        return node.watchEndpoint.videoId;
+      for (const key in node) {
+        const found = find(node[key]);
+        if (found) return found;
+      }
+      return null;
+    };
+    return find(response.data);
+  }
+
   //--- API Calls ---//
 
   async browseAsync(action_type, args = {}) {

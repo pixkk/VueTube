@@ -35,11 +35,11 @@
       >
       </v-img>
       <div
-        v-emoji
         style="font-size: 0.75rem !important"
         class="d-flex flex-column ml-2 w-100"
       >
         <b
+          v-emoji="video.title"
           class="text-left"
           style="
              {
@@ -53,9 +53,9 @@
               white-space: normal;
             }
           "
-          >{{ video.title }}
-        </b>
+        />
         <div
+          v-emoji="video.channel"
           class="background--text caption mt-2 text-left d-inline-block text-truncate"
           :class="theme.global.current.value.dark ? 'text--lighten-4' : 'text--darken-4'"
           style="
@@ -63,9 +63,7 @@
               height: 0.75rem;
             }
           "
-        >
-          {{ video.channel }}
-        </div>
+        />
       </div>
     </v-card>
 

@@ -44,10 +44,8 @@
         <v-icon>mdi-share-outline</v-icon>
       </v-btn>
     </div>
-    <div v-emoji class="px-4" v-html="postText">
-
-    </div>
-    <div v-emoji class="px-4">
+    <div v-emoji.html="postText" class="px-4" />
+    <div class="px-4">
       <Voting v-if="backstageAttachment?.backstageAttachment?.pollRenderer" :question="``" :answers="getAnswers">
 
       </Voting>

@@ -2,7 +2,8 @@
   <v-card
     class="entry videoRenderer background overflow-hidden"
     :class="{ 'entry--row': !thumbnailAutoWidth }"
-    :to="`/watch?v=${video.rendererContext?.commandContext.onTap.innertubeCommand.watchEndpoint?.videoId}&list=${video.rendererContext?.commandContext.onTap.innertubeCommand.watchEndpoint?.playlistId}`"
+    :to="watchLink"
+    @click="openPlaylist"
     :style="{
       borderRadius: roundThumb ? `${roundTweak / 2}rem` : '0',
       margin:
@@ -60,19 +61,17 @@
       >
         <v-img v-if="channelIcon" class="avatar-thumbnail" :src="channelIcon" />
       </a>
-      <v-card-text class="video-info pt-2" v-emoji>
+      <v-card-text class="video-info pt-2">
         <span
+          v-emoji="titles[0]?.text ? titles[0].text : titles"
           style="margin-top: 0.5em"
           class="font-weight-medium vid-title"
-        >
-<!--          {{titles}}-->
-          {{ titles[0]?.text ? titles[0].text : titles }}
-        </span>
+        />
 
         <div
+          v-emoji="bottomText"
           class="background--text caption"
           :class="theme.global.current.value.dark ? 'text--lighten-5' : 'text--darken-4'"
-          v-text="bottomText"
         />
       </v-card-text>
     </div>
@@ -100,6 +99,17 @@ export default {
   async mounted() {
   },
   computed: {
+    tapCommand() {
+      return this.video.rendererContext?.commandContext?.onTap?.innertubeCommand;
+    },
+    watchLink() {
+      const watch = this.tapCommand?.watchEndpoint;
+      if (!watch?.videoId) return undefined;
+      return {
+        path: "/watch",
+        query: watch.playlistId ? { v: watch.videoId, list: watch.playlistId } : { v: watch.videoId },
+      };
+    },
     bottomText() {
       return this.parseBottom();
     },
@@ -170,6 +180,14 @@ export default {
       }
 
       return bottomText.join(" · ");
+    },
+    async openPlaylist() {
+      if (this.watchLink) return;
+      const browseId = this.tapCommand?.browseEndpoint?.browseId;
+      if (!browseId?.startsWith("VL")) return;
+      const list = browseId.slice(2);
+      const videoId = await this.$youtube.getPlaylistFirstVideo(list);
+      if (videoId) this.$router.push({ path: "/watch", query: { v: videoId, list } });
     },
   },
 };

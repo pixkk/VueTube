@@ -31,7 +31,7 @@
         <div class="comment-content--header">
           <div class="author-badge-name mr-2" :class="{ 'channel-badge-name': comment.isOwner }">
             <div class="author-name--wrapper">
-              <span v-emoji class="author-name mr-1">{{ comment.author }}</span>
+              <span v-emoji="comment.author" class="author-name mr-1" />
             </div>
             <author-comment-badge-renderer
               v-for="(badge, index) in comment.authorBadges"

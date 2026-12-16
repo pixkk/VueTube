@@ -44,7 +44,6 @@
             <v-list-item v-for="item in response" :key="item[0]" class="px-0">
               <v-btn
       elevation="0"
-                v-emoji
                 variant="text"
                 rounded="0"
                 density="compact"
@@ -54,7 +53,7 @@
                 <v-icon class="mr-5">{{
                   item[1] && item[1].isHistory ? "mdi-history" : "mdi-magnify"
                 }}</v-icon>
-                {{ item[0] }}
+                <span v-emoji="item[0]" />
               </v-btn>
             </v-list-item>
           </div>
@@ -269,7 +268,7 @@ export default {
     youtubeSearch(item) {
       const link = item[1].id
         ? `/watch?v=${item[1].id}` // link pasted
-        : `/search?q=${item[0]}`; // regular suggestion
+        : { path: "/search", query: { q: item[0] } }; // regular suggestion
       if (!item[1].id) this.saveToHistory(item[0]);
       this.$router.push(link);
       this.search = false;
@@ -281,8 +280,7 @@ export default {
       if (this.search === true) {
         if (query) {
           this.saveToHistory(query);
-          this.$store.commit("search/setLoading", true);
-          this.$router.push(`/search?q=${query}`);
+          this.$router.push({ path: "/search", query: { q: query } });
           this.search = false;
         }
       } else {

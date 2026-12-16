@@ -40,8 +40,8 @@
         <v-icon>mdi-playlist-play</v-icon>
       </div>
     </v-img>
-    <div v-emoji class="pa-4 text-left" style="font-size: 0.75rem !important">
-      <b>{{ playlist.name }}</b>
+    <div class="pa-4 text-left" style="font-size: 0.75rem !important">
+      <b v-emoji="playlist.name" />
 
       <div
         class="background--text caption mt-2"

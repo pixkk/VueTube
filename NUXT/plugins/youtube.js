@@ -192,6 +192,10 @@ const innertubeModule = {
     }
   },
 
+  async getPlaylistFirstVideo(playlistId) {
+    return await InnertubeAPI.getPlaylistFirstVideoAsync(playlistId);
+  },
+
   tvMessage(key, fallback, vars) {
     return InnertubeAPI ? InnertubeAPI.tvMessage(key, fallback, vars) : fallback;
   },

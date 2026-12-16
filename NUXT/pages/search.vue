@@ -2,7 +2,7 @@
   <div class="background">
     <!--   Video Loading Animation   -->
     <vid-load-renderer v-if="!renderer || !renderer.contents" />
-    <sectionListRenderer :render="renderer" />
+    <sectionListRenderer v-if="renderer" :render="renderer" />
     <vid-load-renderer v-if="loading" :count="1" />
     <observer v-if="!loading && renderer && renderer.contents" @intersect="paginate" />
   </div>
@@ -41,10 +41,17 @@ export default {
     getSearch() {
       this.$store.commit("search/setLoading", true);
       const searchQuestion = this.$route.query.q;
-      this.$youtube.search(searchQuestion).then((response) => {
-        this.$store.commit("search/setLoading", false);
-        this.renderer = response;
-      });
+      this.$youtube
+        .search(searchQuestion)
+        .then((response) => {
+          // A newer search started meanwhile: its response owns the page
+          if (searchQuestion !== this.$route.query.q) return;
+          this.renderer = response || [];
+        })
+        .finally(() => {
+          if (searchQuestion === this.$route.query.q)
+            this.$store.commit("search/setLoading", false);
+        });
     },
     paginate() {
       this.loading = true;

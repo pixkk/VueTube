@@ -212,10 +212,16 @@ const module = {
 
 //---   Start   ---//
 export default defineNuxtPlugin((nuxtApp) => {
+  const renderEmoji = (el, { value, modifiers }) => {
+    if (modifiers.html) el.innerHTML = value ?? "";
+    else el.textContent = value ?? "";
+    const twemojiParse = parseEmoji(el.innerHTML);
+    if (twemojiParse) el.innerHTML = twemojiParse;
+  };
   nuxtApp.vueApp.directive("emoji", {
-    mounted(el) {
-      const twemojiParse = parseEmoji(el.innerHTML);
-      if (twemojiParse) el.innerHTML = twemojiParse;
+    mounted: renderEmoji,
+    updated(el, binding) {
+      if (binding.value !== binding.oldValue) renderEmoji(el, binding);
     },
   });
 

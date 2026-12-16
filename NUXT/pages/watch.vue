@@ -76,10 +76,9 @@
             "
           >
             <span
-              v-emoji
+              v-emoji="video.title"
               :class="{ 'text-wrap': showMore }"
               style="font-size: 0.95rem; line-height: 1.15rem; font-weight: bold"
-              v-text="video.title"
             />
           </div>
           <v-icon v-if="showMore" class="ml-4">mdi-chevron-up</v-icon>

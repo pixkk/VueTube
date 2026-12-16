@@ -32,19 +32,18 @@
           "
         />
       </a>
-      <v-card-text class="video-info py-0" v-emoji>
+      <v-card-text class="video-info py-0">
         <div
           v-for="title in video.title.runs"
           :key="title.text"
+          v-emoji="title.text"
           class="vid-title mt-1"
-        >
-          {{ title.text }}
-        </div>
+        />
 
         <div
+          v-emoji="parseBottom(video)"
           class="caption background--text"
           :class="theme.global.current.value.dark ? 'text--lighten-4' : 'text--darken-4'"
-          v-text="parseBottom(video)"
         />
       </v-card-text>
       <v-btn

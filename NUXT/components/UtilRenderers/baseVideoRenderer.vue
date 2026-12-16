@@ -52,19 +52,17 @@
       >
         <v-img v-if="channelIcon" class="avatar-thumbnail" :src="channelIcon" />
       </a>
-      <v-card-text class="video-info pt-2" v-emoji>
+      <v-card-text class="video-info pt-2">
         <span
+          v-emoji="titles[0]?.text ? titles[0].text : titles"
           style="margin-top: 0.5em"
           class="font-weight-medium vid-title"
-        >
-<!--          {{titles}}-->
-          {{ titles[0]?.text ? titles[0].text : titles }}
-        </span>
+        />
 
         <div
+          v-emoji="bottomText"
           class="background--text caption"
           :class="theme.global.current.value.dark ? 'text--lighten-5' : 'text--darken-4'"
-          v-text="bottomText"
         />
       </v-card-text>
     </div>
