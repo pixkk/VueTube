@@ -35,7 +35,7 @@
         />
       </template>
       <template v-else>
-        <span :key="index" v-emoji>{{ text.text }}</span>
+        <span :key="index" v-emoji="text.text" />
       </template>
     </template>
   </div>
