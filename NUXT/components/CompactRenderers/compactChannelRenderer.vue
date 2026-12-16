@@ -86,7 +86,7 @@ export default {
         video.subscriberCountText?.runs[0].text,
         video.videoCountText?.runs.map((run) => run.text).join(" "),
       ];
-      return bottomText.join(" · ");
+      return bottomText.filter(Boolean).join(" · ");
     },
   },
 };
@@ -116,14 +116,15 @@ export default {
   display: flex;
   flex-direction: row;
   flex-basis: auto;
+  align-items: center;
+}
+.avatar-link {
+  flex-shrink: 0;
 }
 
 @media screen and (orientation: landscape) {
   .entry {
     margin-bottom: 8px;
-  }
-  #details {
-    flex-direction: column-reverse;
   }
 }
 </style>

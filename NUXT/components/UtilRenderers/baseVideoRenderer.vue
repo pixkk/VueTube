@@ -2,7 +2,7 @@
   <v-card
     class="entry videoRenderer background overflow-hidden"
     :class="{ 'entry--row': !thumbnailAutoWidth }"
-    :to="`/watch?v=${vidId}`"
+    :to="to"
     :style="{
       borderRadius: roundThumb ? `${roundTweak / 2}rem` : '0',
       margin:
@@ -83,7 +83,11 @@ export default {
   props: {
     vidId: {
       type: String,
-      required: true,
+    },
+    // Where the card leads instead of the video. null: nowhere, the click is the parent's
+    link: {
+      type: [String, Object],
+      default: undefined,
     },
     thumbnails: {
       type: Array,
@@ -123,6 +127,9 @@ export default {
   },
 
   computed: {
+    to() {
+      return this.link !== undefined ? this.link || undefined : `/watch?v=${this.vidId}`;
+    },
     roundTweak() {
       return this.$store.state.tweaks.roundTweak;
     },
@@ -131,7 +138,9 @@ export default {
     },
   },
   async mounted() {
-    this.thumbnailUrl = await this.$youtube.getThumbnail(this.vidId, 'max', this.thumbnails);
+    this.thumbnailUrl = this.vidId
+      ? await this.$youtube.getThumbnail(this.vidId, 'max', this.thumbnails)
+      : this.thumbnails[this.thumbnails.length - 1]?.url;
   }
 };
 </script>
@@ -176,6 +185,9 @@ export default {
   overflow: hidden;
 }
 
+.avatar-link {
+  flex-shrink: 0;
+}
 .avatar-thumbnail {
   margin-top: 0.5rem;
   margin-left: 0.5rem;
@@ -205,20 +217,21 @@ export default {
   .entry--row #details {
     flex-grow: 1;
     min-width: 0;
-    justify-content: flex-end;
+    align-items: flex-start;
     margin: 0 0 0 4px !important;
   }
   .thumbnail-container-auto-width {
     width: auto;
   }
-  #details {
+  /* Details under the thumbnail: the avatar under the text */
+  .entry:not(.entry--row) #details {
     flex-direction: column-reverse;
   }
-  .avatar-thumbnail {
+  .entry:not(.entry--row) .avatar-thumbnail {
     margin-top: 0;
     margin-left: 16px;
   }
-  .video-info {
+  .entry:not(.entry--row) .video-info {
     padding-top: 0 !important;
     padding-bottom: 0;
     margin-top: 0;

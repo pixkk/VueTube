@@ -35,6 +35,9 @@
 <script>
 import compactVideoRenderer from "~/components/CompactRenderers/compactVideoRenderer.vue";
 import compactChannelRenderer from "~/components/CompactRenderers/compactChannelRenderer.vue";
+import compactPlaylistRenderer from "~/components/CompactRenderers/compactPlaylistRenderer.vue";
+import elementRenderer from "~/components/UtilRenderers/elementRenderer.vue";
+import includingResultsForRenderer from "~/components/UtilRenderers/includingResultsForRenderer.vue";
 import gridVideoRenderer from "~/components/gridRenderers/gridVideoRenderer.vue";
 import videoWithContextRenderer from "~/components/gridRenderers/videoWithContextRenderer.vue";
 import tileRenderer from "~/components/gridRenderers/tileRenderer.vue";
@@ -52,6 +55,10 @@ export default {
     gridVideoRenderer,
     compactVideoRenderer,
     compactChannelRenderer,
+    compactPlaylistRenderer,
+    compactRadioRenderer: compactPlaylistRenderer,
+    elementRenderer,
+    includingResultsForRenderer,
     videoWithContextRenderer,
     tileRenderer,
   },

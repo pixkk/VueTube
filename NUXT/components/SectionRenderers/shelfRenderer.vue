@@ -11,6 +11,7 @@
       }"
     >
       {{ shelfTitle }}
+      <div v-if="shelfSubtitle" class="caption font-weight-regular">{{ shelfSubtitle }}</div>
     </h4>
     <div class="pa-0 min-height-0">
       <component
@@ -20,10 +21,13 @@
       ></component>
     </div>
     <div
-      v-if="render.separator && render.separator.hasBottomSeparator"
+      v-if="render.separator?.hasBottomSeparator"
       class="separator-bottom background"
       :class="theme.global.current.value.dark ? 'lighten-1' : 'darken-1'"
-      :style="{ height: render.separator.height + 'px' }"
+      :style="{
+        height: render.separator.height + 'px',
+        marginBottom: $store.state.tweaks.roundThumb && $store.state.tweaks.roundTweak > 0 ? '1rem' : '0.25rem',
+      }"
     ></div>
   </div>
 </template>
@@ -51,12 +55,18 @@ export default {
     shelfTitle() {
       const h = this.render?.headerRenderer;
       if (!h) return null;
-      // TV format: shelfHeaderRenderer.title.simpleText
-      const tvTitle = h.shelfHeaderRenderer?.title?.simpleText;
+      // TV format: shelfHeaderRenderer.title.simpleText, or its avatarLockup in search
+      const tvTitle = h.shelfHeaderRenderer?.title?.simpleText
+        || h.shelfHeaderRenderer?.avatarLockup?.avatarLockupRenderer?.title?.simpleText;
       if (tvTitle) return tvTitle;
       // Non-TV format: elementRenderer path
       return h.elementRenderer?.newElement?.type?.componentType?.model
         ?.shelfHeaderModel?.shelfHeaderData?.title || null;
+    },
+    shelfSubtitle() {
+      const h = this.render?.headerRenderer;
+      return h?.shelfHeaderRenderer?.avatarLockup?.avatarLockupRenderer?.subtitle?.simpleText
+        || h?.elementRenderer?.newElement?.type?.componentType?.model?.shelfHeaderModel?.shelfHeaderData?.subtitle;
     },
   },
 

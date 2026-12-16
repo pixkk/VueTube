@@ -72,7 +72,7 @@ export default {
       ];
       if (video?.videoData ? video.videoData.publishedTimeText?.runs[0].text : video?.publishedTimeText?.runs[0]?.text)
         bottomText.push(video?.videoData ? video.videoData.publishedTimeText?.runs[0].text : video?.publishedTimeText?.runs[0]?.text);
-      return bottomText.join(" · ");
+      return bottomText.filter(Boolean).join(" · ");
     },
   },
   mounted() {

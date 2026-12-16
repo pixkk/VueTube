@@ -18,11 +18,16 @@
 <script>
 import gridVideoRenderer from "~/components/gridRenderers/gridVideoRenderer.vue";
 import compactVideoRenderer from "~/components/CompactRenderers/compactVideoRenderer.vue";
+import compactPlaylistRenderer from "~/components/CompactRenderers/compactPlaylistRenderer.vue";
+import elementRenderer from "~/components/UtilRenderers/elementRenderer.vue";
 
 export default {
   components: {
     gridVideoRenderer,
     compactVideoRenderer,
+    compactPlaylistRenderer,
+    compactRadioRenderer: compactPlaylistRenderer,
+    elementRenderer,
   },
   props: ["render"],
 

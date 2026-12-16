@@ -144,7 +144,7 @@ export default {
       return menuRendererItems[menuRendererItems.length - 1]?.menuNavigationItemRenderer?.navigationEndpoint
     },
     thumbnailOverlayText() {
-      let text = "-";
+      let text = null;
       let thumbnailViewModel = this.video.contentImage?.collectionThumbnailViewModel?.primaryThumbnail.thumbnailViewModel || this.video.contentImage?.thumbnailViewModel;
 
       thumbnailViewModel?.overlays?.forEach((thumbnail) => {
@@ -192,7 +192,7 @@ export default {
   },
 };
 </script>
-<style>
+<style scoped>
 
 .entry {
   width: 100%; /* Prevent Loading Weirdness */

@@ -39,14 +39,14 @@
         class="scrollcontainer"
         style="overflow: hidden; height: calc(100vh - 4rem - env(safe-area-inset-top))"
       >
-        <div class="scroll-y" style="height: 100%">
+        <div ref="searchScroll" class="scroll-y" style="height: 100%">
           <div v-if="search" style="min-width: 180px">
-            <v-list-item v-for="item in response" :key="item[0]" class="px-0">
+            <v-list-item v-for="item in response" :key="item[0]" class="pa-0 min-height-0">
               <v-btn
-      elevation="0"
+                elevation="0"
                 variant="text"
                 rounded="0"
-                density="compact"
+                height="40"
                 class="searchButton text-left text-none no-spacing"
                 @click="youtubeSearch(item)"
               >
@@ -131,6 +131,9 @@ export default {
           break;
         case this.$route.path.includes("settings"):
           pageName = this.lang.settings;
+          break;
+        case this.$route.path.includes("hashtag"):
+          pageName = this.$route.query.title;
           break;
       }
           console.log(pageName);
@@ -286,6 +289,7 @@ export default {
       } else {
         this.search = true;
         this.textChanged("");
+        this.$nextTick(() => (this.$refs.searchScroll.scrollTop = 0));
 
         // Adds to the back stack
         const closeSearch = new backType(
