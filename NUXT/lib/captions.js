@@ -84,12 +84,17 @@ function parsePb3(input) {
   const data = typeof input === "string" ? JSON.parse(input) : input;
   const pens = data.pens || [];
   const positions = data.wpWinPositions || [];
+  const styles = data.wsWinStyles || [];
   const cues = [];
   const windowPos = new Map();
   const eventPen = (ev) => pens[ev.pPenId] || {};
   (data.events || []).forEach((ev, index) => {
     const p = positions[ev.wpWinPosId];
-    const ownPos = p && p.apPoint != null ? { anchor: p.apPoint, x: p.ahHorPos, y: p.avVerPos } : null;
+    const justify = styles[ev.wsWinStyleId]?.juJustifCode;
+    const ownPos =
+      p && p.apPoint != null
+        ? { anchor: p.apPoint, x: p.ahHorPos || 0, y: p.avVerPos || 0, justify }
+        : null;
     let win;
     if (ev.id) win = String(ev.id);
     else if (ev.wWinId != null && windowPos.has(String(ev.wWinId))) win = String(ev.wWinId);
@@ -105,8 +110,6 @@ function parsePb3(input) {
       if (!text) continue;
       const pen = { ...eventPen(ev), ...(pens[s.pPenId] || {}) };
       const alpha = pen.foForeAlpha == null ? 255 : pen.foForeAlpha;
-      if (alpha === 0 || pen.szPenSize === 0) continue;
-      if (!text.trim() && !text.includes("\n")) continue;
       const start = evStart + (s.tOffsetMs || 0);
       if (start >= evEnd) continue;
       const seg = {
@@ -117,7 +120,8 @@ function parsePb3(input) {
         bgOpacity: pen.boBackAlpha == null ? null : Math.min(pen.boBackAlpha / 255, 1),
         edge: pen.etEdgeType || 0,
         edgeColor: pen.ecEdgeColor == null ? "#000000" : toHex(pen.ecEdgeColor),
-        scale: pen.szPenSize == null ? 1 : pen.szPenSize / 100,
+        // YouTube grows text by a quarter of the pen size above 100%
+        scale: pen.szPenSize == null ? 1 : 1 + (pen.szPenSize / 100 - 1) / 4,
         bold: !!pen.bAttr,
         italic: !!pen.iAttr,
         underline: !!pen.uAttr,
@@ -180,11 +184,14 @@ function hexToRgba(hex, opacity) {
 
 function renderSeg(seg) {
   const css = [];
-  if (seg.color) css.push(`color:${seg.color}`);
-  if (seg.opacity != null && seg.opacity < 1) css.push(`opacity:${seg.opacity}`);
+  const opacity = seg.opacity == null ? 1 : seg.opacity;
+  const color = seg.color || "#ffffff";
+  if (opacity < 1 || seg.color) {
+    css.push(`color:${/^#[0-9a-f]{6}$/i.test(color) ? hexToRgba(color, opacity) : color}`);
+  }
   const bgOpacity = seg.bgOpacity == null ? 0.75 : seg.bgOpacity;
   if (bgOpacity > 0) css.push(`background-color:${hexToRgba(seg.bg || "#080808", bgOpacity)}`);
-  const shadow = edgeShadow(seg.edge, seg.edgeColor);
+  const shadow = opacity > 0 ? edgeShadow(seg.edge, seg.edgeColor) : "";
   if (shadow) css.push(`text-shadow:${shadow}`);
   if (seg.scale && seg.scale !== 1) css.push(`font-size:${seg.scale}em`);
   if (seg.bold) css.push("font-weight:bold");
@@ -213,21 +220,20 @@ function renderCues(cues, indexes) {
   }
   for (const group of groups.values()) {
     const cue = { pos: group.pos };
-    const html = group.lines
-      .filter((line) => line.length)
-      .map((line) => line.join(""))
-      .join("<br>");
-    if (!html) continue;
+    if (!group.lines.some((line) => line.length)) continue;
+    const html = group.lines.map((line) => line.join("")).join("<br>");
     if (!cue.pos) {
       flow.push(`<div class="yt-cue">${html}</div>`);
       continue;
     }
     const col = cue.pos.anchor % 3;
     const row = Math.floor(cue.pos.anchor / 3);
+    // juJustifCode: 0 left, 1 right, 2 center; without it the anchor decides
+    const align = ["left", "right", "center"][cue.pos.justify] || ["left", "center", "right"][col];
     const x = 2 + cue.pos.x * 0.96;
     const y = 2 + cue.pos.y * 0.96;
     placed.push(
-      `<div class="yt-cue yt-cue-placed" style="left:${x}%;top:${y}%;transform:translate(${-col * 50}%,${-row * 50}%);text-align:${["left", "center", "right"][col]}">${html}</div>`
+      `<div class="yt-cue yt-cue-placed" style="left:${x}%;top:${y}%;transform:translate(${-col * 50}%,${-row * 50}%);text-align:${align}">${html}</div>`
     );
   }
   const flowHtml = flow.length ? `<div class="yt-cue-flow">${flow.join("")}</div>` : "";
