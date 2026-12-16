@@ -11,6 +11,10 @@ export const usePlayerStore = defineStore("player", {
     preload: null,
     preloadUpTo: 100,
     removeVP9Codec: false,
+    captionsEnabled: false,
+    captionsLanguage: null,
+    captionsKind: null,
+    captionsTrackId: null,
   }),
 
   actions: {
@@ -33,6 +37,10 @@ export const usePlayerStore = defineStore("player", {
         JSON.parse(localStorage.getItem("preload")) === true;
       this.preloadUpTo =
         JSON.parse(localStorage.getItem("preloadUpTo")) || 100;
+      this.captionsEnabled = localStorage.getItem("captionsEnabled") === "true";
+      this.captionsLanguage = localStorage.getItem("captionsLanguage") || null;
+      this.captionsKind = localStorage.getItem("captionsKind") || null;
+      this.captionsTrackId = localStorage.getItem("captionsTrackId") || null;
       if (
         localStorage.getItem("removeVP9Codec") !== "true" &&
         localStorage.getItem("removeVP9Codec") !== "false"
@@ -77,6 +85,19 @@ export const usePlayerStore = defineStore("player", {
     setPreloadUpTo(payload) {
       this.preloadUpTo = payload;
       localStorage.setItem("preloadUpTo", payload);
+    },
+    // payload: the chosen caption track, or null when captions are turned off
+    setCaptions(payload) {
+      this.captionsEnabled = !!payload;
+      localStorage.setItem("captionsEnabled", this.captionsEnabled);
+      if (!payload) return;
+      this.captionsLanguage = payload.languageCode || null;
+      this.captionsKind = payload.kind || "";
+      // vssId tells apart tracks of one language and kind; the same id comes back on other videos
+      this.captionsTrackId = payload.vssId || null;
+      localStorage.setItem("captionsLanguage", this.captionsLanguage || "");
+      localStorage.setItem("captionsKind", this.captionsKind);
+      localStorage.setItem("captionsTrackId", this.captionsTrackId || "");
     },
     setAvailiablityOfVP9Codec(payload) {
       this.removeVP9Codec = payload;

@@ -69,13 +69,24 @@
       ></video>
 
       <div
-        v-if="customCaptionHtml"
+        v-if="captionTrack && videoBox"
         class="custom-captions-overlay"
         ref="captionsOverlay"
-        :class="{ 'with-seekbar': controls || seeking }"
-        :style="{ '--seekbar-reserve': captionsReserve + 'px' }"
-        v-html="customCaptionHtml"
-      ></div>
+        :style="{
+          left: videoBox.left + 'px',
+          top: videoBox.top + 'px',
+          width: videoBox.width + 'px',
+          height: videoBox.height + 'px',
+          fontSize: captionsFontSize + 'px',
+          '--captions-bottom': captionsBottom + 'px',
+        }"
+      >
+        <div
+          class="custom-captions-area"
+          :style="{ bottom: (controls || seeking ? captionsReserve : 0) + 'px' }"
+          v-html="customCaptionHtml"
+        ></div>
+      </div>
       </div>
 
       <endscreen
@@ -252,8 +263,9 @@
         <captions
           v-if="$refs.player"
           class="mx-2"
-          :captions="webCaptionList || video.captions"
-          @captionsHandler="captionsHandler($event)"
+          :captions="captionList"
+          :current="captionTrack"
+          @captionsHandler="chooseCaptions($event)"
         />
         <loop
           v-if="$refs.player"
@@ -524,6 +536,8 @@ export default {
       seeking: false,
       customCaptionHtml: "",
       webCaptionList: null,
+      captionTrack: null,
+      videoBox: null,
       captionsReserve: 0,
       skipping: 0,
       progress: 0,
@@ -579,6 +593,11 @@ export default {
     this.$refs.player.addEventListener("waiting", this.waitingEvent);
     this.$refs.player.addEventListener("playing", this.playingEvent);
     this.$refs.player.addEventListener("ended", this.endedEvent);
+    // The picture moves with the player size and with the video's own size
+    this.$refs.player.addEventListener("resize", this.updateVideoBox);
+    this.$refs.player.addEventListener("loadedmetadata", this.updateVideoBox);
+    this._videoBoxObserver = new ResizeObserver(() => this.updateVideoBox());
+    this._videoBoxObserver.observe(this.$refs.player);
 
     this.loadVideo();
   },
@@ -669,6 +688,8 @@ export default {
   },
   beforeUnmount() {
     window.removeEventListener(constants.SEEK_EVENT, this.onSeekRequest);
+    this._videoBoxObserver?.disconnect();
+    this.stopCaptions();
     this.cleanup();
     if (this._motionOrientationHandler) {
       window.removeEventListener("devicemotion", this._motionOrientationHandler);
@@ -680,6 +701,18 @@ export default {
     this._landscapeQuery.removeEventListener("change", this._orientationMediaHandler);
   },
   computed: {
+    captionList() {
+      return this.webCaptionList || this.video.captions;
+    },
+    captionsBottom() {
+      const height = this.videoBox?.height || 0;
+      const resting = height * 0.03;
+      if (!(this.controls || this.seeking)) return resting;
+      return Math.max(resting, this.captionsReserve) + this.captionsFontSize - this.captionsReserve;
+    },
+    captionsFontSize() {
+      return Math.min(28, Math.max(11, (this.videoBox?.height || 0) * 0.045));
+    },
     nextCardHeading() {
       return this.autoplayCountdown > 0
         ? this.$youtube.tvMessage("NEXT_VIDEO_HEADING", "Up next in ${n}", { n: this.autoplayCountdown })
@@ -712,8 +745,11 @@ export default {
       this.$emit("fullscreen", value);
       this.scheduleCaptionsReserve();
     },
-    customCaptionHtml(value, oldValue) {
+    captionTrack(value, oldValue) {
       if (value && !oldValue) this.scheduleCaptionsReserve();
+    },
+    videoBox() {
+      this.scheduleCaptionsReserve();
     },
   },
   methods: {
@@ -1053,12 +1089,30 @@ export default {
     },
     updateCaptionsReserve() {
       const overlay = this.$refs.captionsOverlay;
-      const track = document.getElementById("seekbar-track");
-      const container = overlay?.parentElement;
-      if (!container || !track) return;
-      const trackRect = track.getBoundingClientRect();
-      if (!trackRect.width) return;
-      this.captionsReserve = Math.max(0, container.getBoundingClientRect().bottom - trackRect.top);
+      if (!overlay) return;
+      const track = this.$el.querySelector("#seekbar-track")?.getBoundingClientRect();
+      if (!track?.width) return;
+      const rect = overlay.getBoundingClientRect();
+      const scale = overlay.offsetHeight ? rect.height / overlay.offsetHeight : 1;
+      this.captionsReserve = Math.max(0, (rect.bottom - track.top) / scale);
+    },
+    updateVideoBox() {
+      const player = this.$refs.player;
+      if (!player) return;
+      // offset* ignore the transform of the short swipe animation
+      const width = player.offsetWidth;
+      const height = player.offsetHeight;
+      let box = { left: player.offsetLeft, top: player.offsetTop, width, height };
+      if (player.videoWidth && player.videoHeight && width && height) {
+        // object-fit: contain
+        const scale = Math.min(width / player.videoWidth, height / player.videoHeight);
+        const w = player.videoWidth * scale;
+        const h = player.videoHeight * scale;
+        box = { left: box.left + (width - w) / 2, top: box.top + (height - h) / 2, width: w, height: h };
+      }
+      const old = this.videoBox;
+      if (old && ["left", "top", "width", "height"].every((k) => Math.abs(old[k] - box[k]) < 0.5)) return;
+      this.videoBox = box;
     },
     loadedAudioEvent() {
       this.$refs.player.addEventListener("loadeddata", this.loadedDataEvent);
@@ -1471,39 +1525,66 @@ export default {
       this.dash = false;
       this.hlsStream = null;
     },
+    chooseCaptions(track) {
+      this.$store.commit("player/setCaptions", track.baseUrl != null ? track : null);
+      this.captionsHandler(track);
+    },
     async captionsHandler(q) {
       this.stopCaptions();
-      if (q.baseUrl != null) {
-        const fetcher = (track) => async (format) => {
-          const res = await Http.get({
-            url: (track.baseUrl + "&fmt=" + format).replace("https://www.youtube.com", constants.URLS.YT_MOBILE),
-            params: {},
-            headers: {},
-          });
-          return res.data;
-        };
+      this._captionsRequest = q;
+      if (q?.baseUrl == null) return;
+      const id = this.video.id;
+      const fetcher = (track) => async (format) => {
+        const res = await Http.get({
+          url: (track.baseUrl + "&fmt=" + format).replace("https://www.youtube.com", constants.URLS.YT_MOBILE),
+          params: {},
+          headers: {},
+        });
+        return res.data;
+      };
 
-        const cues = await loadCaptions(fetcher(q));
-        if (cues) this.startCaptions(cues);
-      }
-      else {
-        this.customCaptionHtml = "";
-      }
-      const rootElement = document.getElementById('__nuxt');
-      rootElement.className += "web chrome";
+      const cues = await loadCaptions(fetcher(q));
+      // Another video or another track was chosen while these loaded
+      if (!cues || id !== this.video.id || this._captionsRequest !== q) return;
+      this.captionTrack = q;
+      this.startCaptions(cues);
+      document.getElementById("__nuxt")?.classList.add("web", "chrome");
     },
     async loadWebCaptions() {
       const id = this.video.id;
       this.webCaptionList = null;
       const r = await this.$youtube.getCaptions(id).catch(() => null);
-      const tracks = r?.captions?.playerCaptionsTracklistRenderer?.captionTracks;
-      if (id !== this.video.id || !tracks?.length) return;
-      this.webCaptionList = [
-        { baseUrl: null, name: { runs: [{ text: "Disable captions" }] } },
-        ...tracks,
-      ];
+      if (id !== this.video.id) return;
+      const renderer = r?.captions?.playerCaptionsTracklistRenderer;
+      const tracks = renderer?.captionTracks;
+      if (tracks?.length) {
+        this.webCaptionList = [
+          { baseUrl: null, name: { runs: [{ text: "Disable captions" }] } },
+          ...tracks,
+        ];
+      }
+      this.restoreCaptions(renderer);
+    },
+
+    restoreCaptions(renderer) {
+      const prefs = this.$store.state.player;
+      const tracks = (this.captionList || []).filter((t) => t.baseUrl != null);
+      if (!prefs.captionsEnabled || !tracks.length) return;
+      const sameLanguage = tracks.filter((t) => prefs.captionsLanguage && t.languageCode === prefs.captionsLanguage);
+      const audioTrack = renderer?.audioTracks?.[renderer.defaultAudioTrackIndex || 0];
+      const youtubeDefault = renderer?.captionTracks?.[audioTrack?.defaultCaptionTrackIndex];
+      const track =
+        sameLanguage.find((t) => prefs.captionsTrackId && t.vssId === prefs.captionsTrackId) ||
+        sameLanguage.find((t) => (t.kind || "") === (prefs.captionsKind || "")) ||
+        sameLanguage.find((t) => t.kind !== "asr") ||
+        sameLanguage[0] ||
+        tracks.find((t) => youtubeDefault && t.languageCode === youtubeDefault.languageCode && t.kind === youtubeDefault.kind) ||
+        tracks.find((t) => t.kind !== "asr") ||
+        tracks[0];
+      this.captionsHandler(track);
     },
     startCaptions(cues) {
+      this.stopCaptions(false);
       let lastKey = null;
       const tick = () => {
         const player = this.$refs.player;
@@ -1519,10 +1600,11 @@ export default {
       };
       this._captionsFrame = requestAnimationFrame(tick);
     },
-    stopCaptions() {
+    stopCaptions(clearTrack = true) {
       if (this._captionsFrame) cancelAnimationFrame(this._captionsFrame);
       this._captionsFrame = null;
       this.customCaptionHtml = "";
+      if (clearTrack) this.captionTrack = null;
     },
     volumeHandler(q) {
 
@@ -1757,32 +1839,32 @@ export default {
 
 .custom-captions-overlay {
   position: absolute;
-  inset: 0;
+  overflow: hidden;
   z-index: 10;
   pointer-events: none;
   color: white;
-  font-size: 1rem;
-  line-height: 1.4;
+  line-height: 1.3;
   white-space: pre-wrap;
 }
-.custom-captions-overlay.with-seekbar {
-  bottom: calc(var(--seekbar-reserve) + 1rem);
-}
-.custom-captions-overlay.with-seekbar .yt-cue-flow {
-  bottom: 0;
+.custom-captions-area {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
 }
 .custom-captions-overlay .yt-cue-flow {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 20%;
+  bottom: var(--captions-bottom);
   display: flex;
   flex-direction: column;
   align-items: center;
 }
 .custom-captions-overlay .yt-cue {
+  max-width: 92%;
   text-align: center;
-  padding: 0.1rem 0.4rem;
+  padding: 0.05em 0.3em;
 }
 .custom-captions-overlay .yt-cue-placed {
   position: absolute;

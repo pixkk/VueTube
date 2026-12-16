@@ -15,7 +15,7 @@
           v-bind="activatorProps"
           :disabled="!captions?.length"
         >
-          <v-icon>mdi-closed-caption-outline</v-icon>
+          <v-icon>{{ current ? "mdi-closed-caption" : "mdi-closed-caption-outline" }}</v-icon>
         </v-btn>
       </template>
       <v-card class="bg-background">
@@ -43,12 +43,16 @@
             class="overflow-visible"
           >
             <v-list-item
+              :active="isCurrent(src)"
               @click="(sheet = false), $emit('captionsHandler', src)">
 
               <v-list-item-title >
                 {{src.name?.runs ? src.name?.runs[0]?.text : src.name.simpleText}}
               </v-list-item-title>
 
+              <template #append>
+                <v-icon v-if="isCurrent(src)">mdi-check</v-icon>
+              </template>
             </v-list-item>
 
             <v-divider />
@@ -65,10 +69,24 @@ export default {
     captions: {
       type: Array,
     },
+    // The track shown now, null when captions are off or the video has none
+    current: {
+      type: Object,
+      default: null,
+    },
   },
   emits: ["captionsHandler"],
   data: () => ({
     sheet: false,
   }),
+  methods: {
+    isCurrent(src) {
+      if (!this.current) return src.baseUrl == null;
+      if (src.baseUrl == null) return false;
+      // Several tracks can share a language and kind ("English", "English - For Mobile")
+      if (src.vssId || this.current.vssId) return src.vssId === this.current.vssId;
+      return src.baseUrl === this.current.baseUrl;
+    },
+  },
 }
 </script>
