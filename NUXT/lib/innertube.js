@@ -564,62 +564,29 @@ class Innertube {
     }).catch((error) => error);
   }
 
-  async getVidAsync(id, reloadPlaybackContext = null, playlistID = null, tvParams = null) {
+  // /next of the watch page: the TV client for a signed-in user, the mobile web one otherwise
+  nextRequest(id, playlistID = null, tvParams = null) {
     const isAuthed = this.isAuthedUser();
-    let responseNext;
-    let response;
-
-    if (isAuthed) {
-      const tvContext = {
-        client: constants.INNERTUBE_CLIENT_TV(this.context.client),
-        user: { enableSafetyMode: false },
-        request: { internalExperimentFlags: [], consistencyTokenJars: [] },
-      };
-
-      responseNext = await Http.post({
-        url: `${constants.URLS.YT_BASE_API}/next?key=${this.key}`,
-        data: {
-          context: tvContext,
-          videoId: id,
-          playlistId: playlistID || `RD${id}`,
-          playlistIndex: 0,
-          racyCheckOk: true,
-          contentCheckOk: true,
-          playbackContext: { lactMilliseconds: "-1" },
-          autonavState: "STATE_NONE",
-          ...(tvParams ? { params: tvParams } : {}),
+    if (!isAuthed) return this.mobileNextRequest(id, playlistID);
+    return Http.post({
+      url: `${constants.URLS.YT_BASE_API}/next?key=${this.key}`,
+      data: {
+        context: {
+          client: constants.INNERTUBE_CLIENT_TV(this.context.client),
+          user: { enableSafetyMode: false },
+          request: { internalExperimentFlags: [], consistencyTokenJars: [] },
         },
-        headers: constants.INNERTUBE_HEADER(this.context.client, isAuthed),
-      }).catch((error) => error);
-
-      const [responsePlayer, responseNextMobile] = await Promise.all([
-        this.playerRequest(id, playlistID, reloadPlaybackContext),
-        this.mobileNextRequest(id),
-      ]);
-      response = responsePlayer;
-      if (!this.isHttpError(responseNext)) {
-        responseNext.data._mobileNext = this.isHttpError(responseNextMobile) ? null : responseNextMobile.data;
-      }
-    } else {
-      responseNext = await this.mobileNextRequest(id, playlistID);
-      response = await this.playerRequest(id, playlistID, reloadPlaybackContext);
-    }
-
-    for (const r of [response, responseNext]) {
-      if (this.isHttpError(r)) {
-        return {
-          success: false,
-          status_code: r.status,
-          message: r.message,
-        };
-      }
-    }
-
-    return {
-      success: true,
-      status_code: response.status,
-      data: { output: response.data, outputNext: responseNext.data },
-    };
+        videoId: id,
+        playlistId: playlistID || `RD${id}`,
+        playlistIndex: 0,
+        racyCheckOk: true,
+        contentCheckOk: true,
+        playbackContext: { lactMilliseconds: "-1" },
+        autonavState: "STATE_NONE",
+        ...(tvParams ? { params: tvParams } : {}),
+      },
+      headers: constants.INNERTUBE_HEADER(this.context.client, isAuthed),
+    }).catch((error) => error);
   }
 
   async searchAsync(query) {
@@ -814,11 +781,12 @@ class Innertube {
 
   //--- Video info parts ---//
 
-  buildPlayabilityError(response, playability) {
+  buildPlayabilityError(failedRequest, playability, responseNext) {
+    const response = failedRequest || {};
     const interstitial = playability?.errorScreen?.playerInterstitialRenderer?.content?.interstitialViewModel;
     const error = new Error(
       `Could not get information for video: ${
-        response.status_code || playability?.status
+        response.status || playability?.status
       } - ${response.message || playability?.reason}`
     );
     error.playability = {
@@ -831,7 +799,7 @@ class Innertube {
       recommendations: null,
     };
     try {
-      error.playability.recommendations = this.extractRecommendations(response.data?.outputNext);
+      error.playability.recommendations = this.extractRecommendations(responseNext);
     } catch (e) {
       console.warn("Could not extract recommendations for unavailable video", e);
     }
@@ -1002,22 +970,22 @@ class Innertube {
       });
   }
 
-  findEngagementPanel(mobileNext, panelIdentifier) {
-    return mobileNext.engagementPanels
+  findEngagementPanel(responseNext, panelIdentifier) {
+    return responseNext.engagementPanels
       ?.find((panel) => panel.engagementPanelSectionListRenderer?.panelIdentifier === panelIdentifier)
       ?.engagementPanelSectionListRenderer;
   }
 
-  extractDescription(mobileNext) {
-    const descItems = this.findEngagementPanel(mobileNext, "video-description-ep-identifier")
+  extractDescription(responseNext) {
+    const descItems = this.findEngagementPanel(responseNext, "video-description-ep-identifier")
       ?.content?.structuredDescriptionContentRenderer?.items || [];
     return descItems.find(
       (item) => item?.expandableVideoDescriptionBodyRenderer
     )?.expandableVideoDescriptionBodyRenderer || null;
   }
 
-  extractCommentContinuation(mobileNext) {
-    return this.findEngagementPanel(mobileNext, "engagement-panel-comments-section")
+  extractCommentContinuation(responseNext) {
+    return this.findEngagementPanel(responseNext, "engagement-panel-comments-section")
       ?.content?.sectionListRenderer?.contents
       ?.find((content) => content.itemSectionRenderer)
       ?.itemSectionRenderer?.contents
@@ -1025,24 +993,44 @@ class Innertube {
       ?.continuationItemRenderer?.continuationEndpoint?.continuationCommand?.token || null;
   }
 
-  async VidInfoAsync(id, playlistID = null, tvParams = null, reloadPlaybackContext = null) {
-    // TODO: OPTIMIZE IT !!!
-    const response = await this.getVidAsync(id, reloadPlaybackContext, playlistID, tvParams);
+  // /next and /player go out together. onPage gets what the page under the player
+  // shows (from /next) as soon as it is there, the result adds the playback (/player).
+  async VidInfoAsync(id, playlistID = null, tvParams = null, reloadPlaybackContext = null, onPage = null) {
+    const nextRequest = this.nextRequest(id, playlistID, tvParams);
+    // The signed-in TV /next has the description as plain text. The mobile web one,
+    // with its links, completes the page when it comes and holds nothing back
+    const mobileNextRequest = this.isAuthedUser() ? this.mobileNextRequest(id) : null;
+    const playerRequest = this.playerRequest(id, playlistID, reloadPlaybackContext);
 
-    const playability = response.data?.output?.playabilityStatus;
-    if (response.success == false || ["ERROR", "LOGIN_REQUIRED", "UNPLAYABLE", undefined].includes(playability?.status)) {
-      throw this.buildPlayabilityError(response, playability);
+    const responseNext = await nextRequest;
+    const nextFailed = this.isHttpError(responseNext);
+    let page = nextFailed ? null : { id, ...this.parseVidPage(responseNext.data) };
+    if (page) {
+      onPage?.(page);
+      mobileNextRequest.then((mobileNext) => {
+        if (this.isHttpError(mobileNext)) return;
+        page = { id, ...this.parseVidPage(responseNext.data, mobileNext.data) };
+        onPage?.(page);
+      });
     }
 
-    const responseInfo = response.data.output;
-    const responseNext = response.data.outputNext;
-    const details = responseInfo.videoDetails;
-    const streamingData = responseInfo.streamingData;
+    const response = await playerRequest;
+    const playerFailed = this.isHttpError(response);
+    const playability = playerFailed ? null : response.data?.playabilityStatus;
+    if (playerFailed || nextFailed || ["ERROR", "LOGIN_REQUIRED", "UNPLAYABLE", undefined].includes(playability?.status)) {
+      throw this.buildPlayabilityError(
+        playerFailed ? response : nextFailed ? responseNext : null,
+        playability,
+        responseNext?.data
+      );
+    }
 
-    // `_mobileNext` is only present when getVidAsync fetched an authenticated TV /next
-    // response (responseNext itself is then the TV-shaped response) — falls back to
-    // responseNext itself for the anonymous (non-TV) path.
-    const mobileNext = responseNext._mobileNext || responseNext;
+    return this.withPlayback(page, response.data);
+  }
+
+  // Everything of the watch page that comes from /next. mobileNext: the mobile web
+  // /next next to the signed-in TV one
+  parseVidPage(responseNext, mobileNext = responseNext) {
     const columnUI = responseNext.contents.singleColumnWatchNextResults.results.results;
 
     // TV response uses videoMetadataRenderer directly inside itemSectionRenderer
@@ -1060,68 +1048,27 @@ class Innertube {
     const tvPivotSectionList = responseNext.contents?.singleColumnWatchNextResults?.pivot?.sectionListRenderer;
     const recommendations = this.extractRecommendations(responseNext);
 
-    // console.warn(recommendations);
-
-    if (!details.title) {
-      details.title = isTVResponse
-        ? (tvVidMeta.title?.runs?.[0]?.text || "")
-        : (this.findSlimTitle(vidMetadata) ?? details.title);
-    }
-    const metadata = isTVResponse
-      ? this.extractTvLikes(responseNext)
-      : this.extractMobileLikes(vidMetadata);
-
     const tvOwner = isTVResponse ? tvVidMeta.owner?.videoOwnerRenderer : null;
     const ownerData = isTVResponse
       ? null
       : vidMetadata?.contents?.find((content) => content.slimOwnerRenderer)?.slimOwnerRenderer;
 
-    const captions = responseInfo.captions?.playerCaptionsTracklistRenderer?.captionTracks;
-    captions?.unshift({
-      baseUrl: null,
-      name: {
-        runs: [{ text: "Disable captions" }],
-      },
-    });
-    try {
-      if (!isTVResponse) {
-        this.playerParams = ownerData.navigationEndpoint.watchEndpoint.playerParams;
-      }
-    } catch (e) {}
-
-    const { formats: resolutions, isLive } = this.decipherFormats(streamingData);
     const collaborators = this.extractCollaborators(responseNext, mobileNext);
     const tvCommentsToken = isTVResponse ? tvCommentsContinuation(responseNext) : null;
 
-    const vidData = {
-      id: details.videoId,
-      title: details.title,
-      isLive: details.isLiveContent,
-      isLiveDvrEnabled: details.isLiveDvrEnabled,
+    return {
+      title: isTVResponse
+        ? (tvVidMeta.title?.runs?.[0]?.text || "")
+        : this.findSlimTitle(vidMetadata),
       ...this.extractChannelInfo(isTVResponse, tvOwner, ownerData),
       collaborators: collaborators.length > 1 ? collaborators : [],
-      captions: captions,
-      endscreen: responseInfo.endscreen,
       nextVideo: this.extractNextVideo(responseNext, isTVResponse, recommendations),
-      storyboards: responseInfo.storyboards?.playerStoryboardSpecRenderer?.spec || null,
-      availableResolutions: resolutions,
-      availableResolutionsAdaptive: resolutions,
-      hls: streamingData?.hlsManifestUrl || null,
-      dash: streamingData?.dashManifestUrl || null,
+      // The TV view count replaces the /player one
+      tvViewCount: isTVResponse ? tvVidMeta.viewCount?.videoViewCountRenderer?.viewCount?.simpleText || null : null,
+      isTVResponse,
       metadata: {
-        ustreamerConfig: responseInfo?.playerConfig?.mediaCommonConfig?.mediaUstreamerRequestConfig?.videoPlaybackUstreamerConfig || null,
-        serverAbrStreamingUrl: this.decodeSabrUrl(streamingData?.serverAbrStreamingUrl || null),
-        publishDate: responseInfo?.microformat?.playerMicroformatRenderer?.publishDate,
         contents: vidMetadata?.contents || [],
-        description: details.shortDescription,
-        thumbnails: details.thumbnails?.thumbnails,
-        isPrivate: details.isPrivate,
-        viewCount: isTVResponse
-          ? (tvVidMeta.viewCount?.videoViewCountRenderer?.viewCount?.simpleText || details.viewCount) + " · "
-          : details.viewCount,
-        lengthSeconds: details.lengthSeconds,
-        isLive: isLive,
-        ...metadata,
+        ...(isTVResponse ? this.extractTvLikes(responseNext) : this.extractMobileLikes(vidMetadata)),
       },
       renderedData: {
         description: this.extractDescription(mobileNext),
@@ -1133,12 +1080,55 @@ class Innertube {
       },
       engagementPanels: mobileNext.engagementPanels || [],
       commentData: parseCommentsHeader(isTVResponse ? responseNext : null, mobileNext, columnUI),
-      playbackTracking: responseInfo.playbackTracking,
       commentContinuation: tvCommentsToken || this.extractCommentContinuation(mobileNext),
       commentSource: tvCommentsToken ? "tv" : "mweb",
     };
+  }
 
-    return vidData;
+  // The page from /next completed with the playback from /player
+  withPlayback(page, responseInfo) {
+    const details = responseInfo.videoDetails;
+    const streamingData = responseInfo.streamingData;
+
+    const captions = responseInfo.captions?.playerCaptionsTracklistRenderer?.captionTracks;
+    captions?.unshift({
+      baseUrl: null,
+      name: {
+        runs: [{ text: "Disable captions" }],
+      },
+    });
+
+    const { formats: resolutions, isLive } = this.decipherFormats(streamingData);
+
+    return {
+      ...page,
+      id: details.videoId,
+      title: details.title || page.title,
+      isLive: details.isLiveContent,
+      isLiveDvrEnabled: details.isLiveDvrEnabled,
+      captions: captions,
+      endscreen: responseInfo.endscreen,
+      storyboards: responseInfo.storyboards?.playerStoryboardSpecRenderer?.spec || null,
+      availableResolutions: resolutions,
+      availableResolutionsAdaptive: resolutions,
+      hls: streamingData?.hlsManifestUrl || null,
+      dash: streamingData?.dashManifestUrl || null,
+      metadata: {
+        ustreamerConfig: responseInfo?.playerConfig?.mediaCommonConfig?.mediaUstreamerRequestConfig?.videoPlaybackUstreamerConfig || null,
+        serverAbrStreamingUrl: this.decodeSabrUrl(streamingData?.serverAbrStreamingUrl || null),
+        publishDate: responseInfo?.microformat?.playerMicroformatRenderer?.publishDate,
+        description: details.shortDescription,
+        thumbnails: details.thumbnail?.thumbnails,
+        isPrivate: details.isPrivate,
+        viewCount: page.isTVResponse
+          ? (page.tvViewCount || details.viewCount) + " · "
+          : details.viewCount,
+        lengthSeconds: details.lengthSeconds,
+        isLive: isLive,
+        ...page.metadata,
+      },
+      playbackTracking: responseInfo.playbackTracking,
+    };
   }
 
   async getSearchAsync(query) {

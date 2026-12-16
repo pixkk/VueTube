@@ -1,24 +1,16 @@
 <template>
   <div id="watch-body" class="background">
     <div id="player-container">
-      <!-- The global player (app.vue) is drawn over this space; until its
-           first frame the thumbnail stands in for it -->
+      <!-- The global player (app.vue) is drawn over this space, also while the video loads -->
       <div
         v-if="!videoError"
+        class="bg-black"
         :style="
-          session.ready && session.playerHeight
+          session.playerHeight
             ? { height: session.playerHeight + 'px' }
             : { aspectRatio: '16 / 9' }
         "
-      >
-        <img
-          v-if="!(session.ready && session.playerHeight)"
-          :src="session.thumbnail"
-          alt=""
-          class="bg-black"
-          style="display: block; width: 100%; height: 100%; object-fit: cover"
-        />
-      </div>
+      />
       <div
         v-else
         class="bg-black d-flex flex-column align-center justify-center text-center pa-4 w-100"
@@ -545,10 +537,10 @@ export default {
       return this.$store.state.playlist.playlists;
     },
     video() {
-      return this.session.video;
+      return this.session.page;
     },
     loaded() {
-      return this.session.loaded;
+      return !!this.session.page;
     },
     videoError() {
       return this.session.error;

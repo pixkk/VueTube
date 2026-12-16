@@ -181,13 +181,14 @@ const innertubeModule = {
     return await this.getAPI();
   },
 
-  async getVid(id, playlistID = null, tvParams = null) {
+  // onPage: the watch page data from /next, before the playback from /player
+  async getVid(id, playlistID = null, tvParams = null, onPage = null) {
     try {
-      return await InnertubeAPI.VidInfoAsync(id, playlistID, tvParams);
+      return await InnertubeAPI.VidInfoAsync(id, playlistID, tvParams, null, onPage);
     } catch (error) {
       if (error.playability) throw error;
       await this.getAPI();
-      return await InnertubeAPI.VidInfoAsync(id, playlistID, tvParams);
+      return await InnertubeAPI.VidInfoAsync(id, playlistID, tvParams, null, onPage);
     }
   },
 

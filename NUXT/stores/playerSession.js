@@ -6,7 +6,10 @@ export const usePlayerSessionStore = defineStore("playerSession", {
     videoId: null,
     list: null,
     startTime: null,
+    // The player's video: the page from /next with the playback from /player
     video: null,
+    // What /watch shows under the player: from /next, before /player has answered
+    page: null,
     streams: [],
     storyboards: null,
     loading: false,
@@ -22,12 +25,9 @@ export const usePlayerSessionStore = defineStore("playerSession", {
     closing: false,
     // Videos played before the current one in this session, the last one on top
     previous: [],
+    // may be a blob - URL, released when replaced
+    thumbnail: null,
   }),
-
-  getters: {
-    loaded: (state) => !!state.video && !state.loading && !state.error,
-    thumbnail: (state) => state.videoId && `https://img.youtube.com/vi/${state.videoId}/hqdefault.jpg`,
-  },
 
   actions: {
     begin({ videoId, list, startTime }) {
@@ -41,10 +41,22 @@ export const usePlayerSessionStore = defineStore("playerSession", {
       this.error = null;
       this.likes = null;
       this.dislikes = null;
+      this.page = null;
+      this.setThumbnail(null);
+    },
+
+    setThumbnail(url) {
+      if (this.thumbnail?.startsWith("blob:")) URL.revokeObjectURL(this.thumbnail);
+      this.thumbnail = url;
+    },
+
+    setPage(page) {
+      this.page = page;
     },
 
     setResult({ video, streams, storyboards }) {
       this.video = video;
+      this.page = video;
       this.streams = streams;
       this.storyboards = storyboards;
       this.loading = false;
@@ -53,6 +65,7 @@ export const usePlayerSessionStore = defineStore("playerSession", {
     setError(error) {
       this.error = error;
       this.video = null;
+      this.page = null;
       this.streams = [];
       this.loading = false;
     },
@@ -63,6 +76,7 @@ export const usePlayerSessionStore = defineStore("playerSession", {
     },
 
     close() {
+      this.setThumbnail(null);
       this.$reset();
     },
   },

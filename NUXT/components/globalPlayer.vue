@@ -1,13 +1,14 @@
 <template>
   <div
-    v-if="session.video && !session.error"
-    v-show="!session.closing && (mini || isFullscreen || session.ready)"
+    v-if="session.videoId && !session.error"
+    v-show="!session.closing"
     ref="root"
     class="global-player"
     :class="{
       'global-player--full': !mini && !isFullscreen,
       'global-player--fullscreen': !mini && isFullscreen,
       'global-player--mini': mini,
+      'global-player--loading': !session.ready && !isFullscreen,
     }"
     :style="miniStyle"
     @play.capture="paused = false"
@@ -15,6 +16,7 @@
     @loadeddata.capture="session.ready = true"
   >
     <player
+      v-if="session.video"
       ref="player"
       :video="session.video"
       :streams="session.streams"
@@ -33,20 +35,16 @@
     />
 
     <img
-      v-if="!session.ready"
+      v-if="!session.ready && session.thumbnail"
       class="global-player__thumbnail"
       :class="{ 'global-player__thumbnail--contain': isFullscreen }"
       :src="session.thumbnail"
       alt=""
     />
 
-    <!-- Mini-player: the next video is about to start (countdown ring) or is loading -->
-    <div
-      v-if="mini && (nextCountdown || !session.ready)"
-      class="global-player__mini-next"
-    >
+    <!-- Mini-player: the next video is about to start -->
+    <div v-if="mini && nextCountdown" class="global-player__loading">
       <v-progress-circular
-        v-if="nextCountdown"
         :model-value="((nextCountdownTotal - nextCountdown + 1) / nextCountdownTotal) * 100"
         color="white"
         size="48"
@@ -54,7 +52,34 @@
       >
         <v-icon color="white">mdi-skip-next</v-icon>
       </v-progress-circular>
-      <v-progress-circular v-else indeterminate color="white" size="40" width="3" />
+    </div>
+
+    <!-- Until the first frame-->
+    <div v-else-if="!session.ready" class="global-player__loading">
+      <v-progress-circular indeterminate color="white" :size="mini ? 40 : 56" width="3" />
+      <template v-if="!mini">
+        <div class="global-player__loading-top d-flex px-2">
+          <minimize @click="leaveWatch" />
+          <v-spacer />
+          <close @click="close" />
+        </div>
+        <v-btn
+          elevation="0" icon variant="text" color="white"
+          class="global-player__loading-previous"
+          :disabled="!session.previous.length"
+          @click="playPrevious"
+        >
+          <v-icon size="2rem">mdi-skip-previous</v-icon>
+        </v-btn>
+        <v-btn
+          elevation="0" icon variant="text" color="white"
+          class="global-player__loading-next"
+          :disabled="!nextVideo"
+          @click="playNextVideo"
+        >
+          <v-icon size="2rem">mdi-skip-next</v-icon>
+        </v-btn>
+      </template>
     </div>
 
     <!-- Reads the safe-area insets for moveMini() -->
@@ -72,19 +97,20 @@
       @pointermove="pointerMove"
       @pointerup="pointerUp"
       @pointercancel="pointer = null"
+      @click="overlayClick"
     >
       <div class="global-player__mini-corner">
         <v-btn
           elevation="0" icon variant="text" size="small" color="white"
           @pointerdown.stop
-          @click="togglePlay"
+          @click.stop="togglePlay"
         >
           <v-icon>{{ paused ? "mdi-play" : "mdi-pause" }}</v-icon>
         </v-btn>
         <v-btn
           elevation="0" icon variant="text" size="small" color="white"
           @pointerdown.stop
-          @click="close"
+          @click.stop="close"
         >
           <v-icon>mdi-close</v-icon>
         </v-btn>
@@ -94,22 +120,22 @@
           elevation="0" icon variant="text" size="small" color="white"
           :disabled="!session.previous.length"
           @pointerdown.stop
-          @click="playPrevious"
+          @click.stop="playPrevious"
         >
           <v-icon>mdi-skip-previous</v-icon>
         </v-btn>
         <v-btn
           elevation="0" icon variant="text" color="white"
           @pointerdown.stop
-          @click="expand"
+          @click.stop="expand"
         >
           <v-icon size="x-large">mdi-arrow-expand</v-icon>
         </v-btn>
         <v-btn
           elevation="0" icon variant="text" size="small" color="white"
-          :disabled="!session.video?.nextVideo"
+          :disabled="!nextVideo"
           @pointerdown.stop
-          @click="playNextVideo"
+          @click.stop="playNextVideo"
         >
           <v-icon>mdi-skip-next</v-icon>
         </v-btn>
@@ -120,6 +146,7 @@
         class="global-player__mini-resize"
         :class="'global-player__mini-resize--' + corner"
         @pointerdown.stop="resizeStart($event, corner)"
+        @click.stop
         @pointermove="resizeMove"
         @pointerup="resizeEnd"
         @pointercancel="resizeEnd"
@@ -130,11 +157,13 @@
 
 <script>
 import player from "~/components/Player/index.vue";
+import minimize from "~/components/Player/minimize.vue";
+import close from "~/components/Player/close.vue";
 import { getCpn, leaveWatch } from "~/lib/utils";
 import { usePlayerSessionStore } from "~/stores/playerSession";
 
 export default {
-  components: { player },
+  components: { player, minimize, close },
 
   setup() {
     return { session: usePlayerSessionStore(), nuxtApp: useNuxtApp() };
@@ -154,6 +183,9 @@ export default {
   computed: {
     mini() {
       return this.$route.path !== "/watch";
+    },
+    nextVideo() {
+      return this.session.page?.nextVideo || null;
     },
     miniStyle() {
       if (!this.mini) return null;
@@ -213,7 +245,6 @@ export default {
       else if (this.mini && this.miniPosition) this.moveMini(this.miniPosition.x, this.miniPosition.y);
     });
     this.resizeObserver = new ResizeObserver(() => {
-      // Hidden (0) while the next video loads: /watch keeps its thumbnail meanwhile
       if (!this.mini && !this.isFullscreen && this.$refs.root?.offsetHeight) {
         this.session.playerHeight = this.$refs.root.offsetHeight;
       }
@@ -291,10 +322,14 @@ export default {
       if (this.$store.state.player.miniPlayerDrag) this.moveMini(pointer.originX + dx, pointer.originY + dy);
     },
 
-    pointerUp(event) {
+    pointerUp() {
       const pointer = this.pointer;
       this.pointer = null;
-      if (!pointer || pointer.id !== event.pointerId || pointer.moved) return;
+      this.dragged = !!pointer?.moved;
+    },
+
+    overlayClick() {
+      if (this.dragged) return;
       this.miniControls = !this.miniControls;
     },
 
@@ -363,10 +398,22 @@ export default {
       clearInterval(this.watchInterval);
       this.$refs.player?.resetStream();
       this.session.begin({ videoId, list, startTime });
+      const thumbnail = this.$youtube.getThumbnail(videoId, "max", []);
+      thumbnail.then((url) => {
+        if (url && this.session.videoId === videoId) this.session.setThumbnail(url);
+      });
 
       let result;
       try {
-        result = await this.$youtube.getVid(videoId, list, this.$store.state.pendingTvParams);
+        result = await this.$youtube.getVid(videoId, list, this.$store.state.pendingTvParams, (page) => {
+          // Called again when the mobile web /next completes the page
+          if (this.session.videoId !== videoId) return;
+          page.title = page.title || "null";
+          page.channelName = page.channelName || "null";
+          const first = !this.session.page;
+          this.session.setPage(page);
+          if (first) this.loadVotes(videoId, page);
+        });
       } catch (error) {
         if (this.session.videoId !== videoId) return;
         console.error("Video load error", error);
@@ -396,12 +443,10 @@ export default {
         storyboards: result.storyboards,
       });
 
-      this.$youtube.getReturnYoutubeDislike(videoId, (data) => {
-        if (this.session.videoId !== videoId) return;
-        this.session.setVotes({
-          likes: result.metadata.likesShort || result.metadata.likes || data.likes,
-          dislikes: data.dislikes,
-        });
+      thumbnail.then(async (url) => {
+        if (url) return;
+        const fallback = await this.$youtube.getThumbnail(videoId, "", result.metadata.thumbnails || []);
+        if (fallback && this.session.videoId === videoId) this.session.setThumbnail(fallback);
       });
 
       this.$store.commit("history/addHistory", {
@@ -412,6 +457,16 @@ export default {
 
       this.playbackTracking = result.playbackTracking;
       this.cpn = getCpn();
+    },
+
+    loadVotes(videoId, page) {
+      this.$youtube.getReturnYoutubeDislike(videoId, (data) => {
+        if (this.session.videoId !== videoId) return;
+        this.session.setVotes({
+          likes: page.metadata.likesShort || page.metadata.likes || data.likes,
+          dislikes: data.dislikes,
+        });
+      });
     },
 
     playNext(next) {
@@ -428,7 +483,7 @@ export default {
     },
 
     playNextVideo() {
-      const next = this.session.video?.nextVideo;
+      const next = this.nextVideo;
       if (next) this.playNext(next);
     },
 
@@ -469,7 +524,7 @@ export default {
       }
       // stop and hide the player now, clear it after the next page is shown
       this.getElement()?.pause();
-      if (this.isFullscreen) this.$refs.player.exitFullscreen();
+      if (this.isFullscreen) this.$refs.player?.exitFullscreen();
       this.session.closing = true;
       leaveWatch(this.$router);
     },
@@ -557,7 +612,7 @@ export default {
 <style>
 .global-player {
   position: fixed;
-  overflow: hidden;
+  background: black;
 }
 
 /* Over the top of /watch - the page reserves this height under it */
@@ -581,8 +636,16 @@ export default {
   bottom: calc(4.5rem + env(safe-area-inset-bottom));
   width: min(50vw, 20rem);
   z-index: 700000;
+  overflow: hidden;
   border-radius: 0.5rem;
   box-shadow: 0 0.25rem 1rem rgba(0, 0, 0, 0.5);
+}
+
+/* 16:9 until the first frame gives the element its own size; clipped, so the
+   empty element inside does not make it taller */
+.global-player--loading {
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
 }
 
 /* Over the empty element, below the player's controls (z-index 20) */
@@ -609,16 +672,37 @@ export default {
   transition: background 0.15s ease;
 }
 
-/* Under the mini-player's own controls, lets taps through to them */
-.global-player__mini-next {
+.global-player__loading {
   position: absolute;
   inset: 0;
-  z-index: 50;
+  z-index: 25;
   display: flex;
   align-items: center;
   justify-content: center;
   background: rgba(0, 0, 0, 0.35);
-  pointer-events: none;
+}
+
+.global-player__loading-top {
+  position: absolute;
+  top: 0.5rem;
+  left: 0;
+  right: 0;
+  filter: drop-shadow(0 0 0.5rem #000);
+}
+
+.global-player__loading-previous,
+.global-player__loading-next {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+.global-player__loading-previous {
+  left: 15%;
+}
+
+.global-player__loading-next {
+  right: 15%;
 }
 
 .global-player__safe-area {
