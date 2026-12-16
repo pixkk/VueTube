@@ -215,10 +215,13 @@ export default {
     mini() {
       this.miniControls = false;
       this.pointer = null;
-      const root = this.$refs.root;
-      if (!root || this.isFullscreen) return;
-      const from = root.getBoundingClientRect();
-      this.$nextTick(() => this.animateFrom(from));
+      const launch = this.launch;
+      this.launch = null;
+      if (this.isFullscreen) return;
+      const from = !this.mini && launch && performance.now() - launch.time < 3000
+        ? launch.rect
+        : this.$refs.root?.getBoundingClientRect();
+      if (from) this.$nextTick(() => this.animateFrom(from));
     },
     $route: {
       immediate: true,
@@ -254,6 +257,15 @@ export default {
       if (this.miniPosition) this.moveMini(this.miniPosition.x, this.miniPosition.y);
     };
     window.addEventListener("resize", this.onWindowResize);
+    // Remembers where a video was tapped, the full player then opens from there
+    this.onLaunchClick = (event) => {
+      if (this.$refs.root?.contains(event.target)) return;
+      const item = event.target.closest?.("a, button, .v-card, [role='button']");
+      if (!item) return;
+      const thumbnail = item.querySelector(".v-img, img") || item;
+      this.launch = { rect: thumbnail.getBoundingClientRect(), time: performance.now() };
+    };
+    document.addEventListener("click", this.onLaunchClick, true);
   },
 
   updated() {
@@ -264,6 +276,7 @@ export default {
     clearTimeout(this.miniControlsTimer);
     this.removePageFinishHook();
     window.removeEventListener("resize", this.onWindowResize);
+    document.removeEventListener("click", this.onLaunchClick, true);
     clearInterval(this.watchInterval);
     this.resizeObserver.disconnect();
   },
@@ -294,9 +307,12 @@ export default {
       root.getBoundingClientRect(); // apply the start before the transition is set
       root.style.transition = "transform 0.25s ease";
       root.style.transform = "";
-      root.addEventListener("transitionend", () => {
+      const end = (event) => {
+        if (event.target !== root) return; // the children's own transitions bubble up here
         root.style.transition = "";
-      }, { once: true });
+        root.removeEventListener("transitionend", end);
+      };
+      root.addEventListener("transitionend", end);
     },
 
     pointerDown(event) {

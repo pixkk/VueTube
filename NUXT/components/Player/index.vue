@@ -1323,7 +1323,7 @@ export default {
     },
     startAutoplayCountdown() {
       this.stopAutoplayCountdown();
-      this.autoplayCountdown = 5;
+      this.autoplayCountdown = 10;
       this.autoplayTimer = setInterval(() => {
         this.autoplayCountdown--;
         if (this.autoplayCountdown <= 0) this.playNext();
