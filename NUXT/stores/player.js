@@ -6,6 +6,8 @@ export const usePlayerStore = defineStore("player", {
     speed: 1,
     speedAutosave: null,
     autoplay: true,
+    miniPlayerDrag: false,
+    miniPlayerWidth: null,
     preload: null,
     preloadUpTo: 100,
     removeVP9Codec: false,
@@ -25,6 +27,8 @@ export const usePlayerStore = defineStore("player", {
         JSON.parse(localStorage.getItem("speedAutosave")) === false
       );
       this.autoplay = localStorage.getItem("autoplay") !== "false";
+      this.miniPlayerDrag = localStorage.getItem("miniPlayerDrag") === "true";
+      this.miniPlayerWidth = JSON.parse(localStorage.getItem("miniPlayerWidth")) || null;
       this.preload =
         JSON.parse(localStorage.getItem("preload")) === true;
       this.preloadUpTo =
@@ -57,6 +61,14 @@ export const usePlayerStore = defineStore("player", {
     setAutoplay(payload) {
       this.autoplay = payload;
       localStorage.setItem("autoplay", payload);
+    },
+    setMiniPlayerDrag(payload) {
+      this.miniPlayerDrag = payload;
+      localStorage.setItem("miniPlayerDrag", payload);
+    },
+    setMiniPlayerWidth(payload) {
+      this.miniPlayerWidth = payload;
+      localStorage.setItem("miniPlayerWidth", payload);
     },
     setPreload(payload) {
       this.preload = payload;

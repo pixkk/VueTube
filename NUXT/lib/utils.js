@@ -298,6 +298,13 @@ function humanFileSize(size) {
   return ( size / Math.pow(1024, i) ).toFixed(2) * 1 + ' ' + ['B', 'kB', 'MB', 'GB', 'TB'][i];
 };
 
+// The player becomes the mini-player.
+// Opened without an in-app page behind it go home instead of closing the app
+function leaveWatch(router) {
+  if (window.history.state?.back) router.back();
+  else router.replace("/home");
+}
+
 export {
   getBetweenStrings,
   getThumbnailUtil,
@@ -312,4 +319,5 @@ export {
   parseEmoji,
   humanFileSize,
   convertTranscriptToVTT,
+  leaveWatch,
 };

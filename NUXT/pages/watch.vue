@@ -1,19 +1,26 @@
 <template>
   <div id="watch-body" class="background">
-    <div id="player-container" ref="playerContainer">
-      <!-- // TODO: move component to default.vue -->
-      <!-- // TODO: pass sources through vuex instead of props -->
-      <player
-        v-if="sources.length > 0 && video.title && video.channelName"
-        ref="player"
-        :video="video"
-        :storyboards="storyboards"
-        :sources="sources"
-        :disabled="saveDialog"
-        @ready="startWatchTime"
-      />
+    <div id="player-container">
+      <!-- The global player (app.vue) is drawn over this space; until its
+           first frame the thumbnail stands in for it -->
       <div
-        v-if="videoError"
+        v-if="!videoError"
+        :style="
+          session.ready && session.playerHeight
+            ? { height: session.playerHeight + 'px' }
+            : { aspectRatio: '16 / 9' }
+        "
+      >
+        <img
+          v-if="!(session.ready && session.playerHeight)"
+          :src="session.thumbnail"
+          alt=""
+          class="bg-black"
+          style="display: block; width: 100%; height: 100%; object-fit: cover"
+        />
+      </div>
+      <div
+        v-else
         class="bg-black d-flex flex-column align-center justify-center text-center pa-4 w-100"
         style="position: relative; aspect-ratio: 16 / 9; gap: 8px"
       >
@@ -22,7 +29,7 @@
           variant="text"
           size="small"
           style="position: absolute; top: 4px; left: 4px; color: #fff"
-          @click="$router.go(-1)"
+          @click="leave"
         >
           <v-icon>mdi-arrow-left</v-icon>
         </v-btn>
@@ -31,7 +38,7 @@
           variant="text"
           size="small"
           style="position: absolute; top: 4px; right: 4px; color: #fff"
-          @click="$router.go(-1)"
+          @click="close"
         >
           <v-icon>mdi-close</v-icon>
         </v-btn>
@@ -382,7 +389,7 @@
       <!-- Comments -->
 
       <comments
-        v-if="$refs.player && loaded && video?.commentData?.title && video.commentContinuation && parseFloat(video.commentData.count.replace(',', '.')) >= 1"
+        v-if="loaded && video?.commentData?.title && video.commentContinuation && parseFloat(video.commentData.count.replace(',', '.')) >= 1"
         :commentsContinuations="video.commentContinuation"
         :comments-source="video.commentSource"
         :comments="video.commentData"
@@ -494,8 +501,7 @@
 
 <script>
 import { Share } from "@capacitor/share";
-import { getCpn } from "~/lib/utils";
-import player from "~/components/Player/index.vue";
+import { leaveWatch } from "~/lib/utils";
 import VidLoadRenderer from "~/components/vidLoadRenderer.vue";
 import ItemSectionRenderer from "~/components/SectionRenderers/itemSectionRenderer.vue";
 import mainCommentRenderer from "~/components/Comments/mainCommentRenderer.vue";
@@ -504,18 +510,21 @@ import SlimVideoDescriptionRenderer from "~/components/UtilRenderers/slimVideoDe
 import backType from "~/lib/classes/backType";
 import Comments from "../components/Player/comments.vue";
 import {useTheme} from "vuetify";
+import { usePlayerSessionStore } from "~/stores/playerSession";
 
+// The video itself is loaded and played by the global player (components/globalPlayer.vue),
+// which keeps it going as a mini-player after this page is left. This page shows its details.
 export default {
   setup() {
     const theme = useTheme()
 
     return {
-      theme
+      theme,
+      session: usePlayerSessionStore(),
     }
   },
   components: {
     Comments,
-    player,
     VidLoadRenderer,
     ItemSectionRenderer,
     mainCommentRenderer,
@@ -535,27 +544,72 @@ export default {
     playlists() {
       return this.$store.state.playlist.playlists;
     },
+    video() {
+      return this.session.video;
+    },
+    loaded() {
+      return this.session.loaded;
+    },
+    videoError() {
+      return this.session.error;
+    },
+    recommends() {
+      if (this.videoError) return this.videoError.recommendations || null;
+      return this.loaded ? this.video.renderedData.recommendations : null;
+    },
+    interactions() {
+      return [
+        {
+          name: "Likes",
+          icon: "mdi-thumb-up-outline",
+          actionName: "like",
+          value: this.session.likes?.toLocaleString(),
+          disabled: true,
+        },
+        {
+          name: "Dislikes",
+          icon: "mdi-thumb-down-outline",
+          actionName: "dislike",
+          value: this.session.dislikes?.toLocaleString(),
+          disabled: true,
+        },
+        {
+          name: "Share",
+          icon: "mdi-share-outline",
+          actionName: "share",
+          disabled: false,
+        },
+        {
+          name: "Save",
+          icon: "mdi-plus-box-multiple-outline",
+          actionName: "save",
+          disabled: false,
+        },
+      ];
+    },
   },
   watch: {
-    // Watch for change in the route query string (in this case, ?v=xxxxxxxx to ?v=yyyyyyyy)
+    // Another video on this page (?v=xxxxxxxx to ?v=yyyyyyyy) reuses this component instance
     $route: {
       deep: true,
       handler(newRt, oldRt) {
-        if (newRt.query.v && newRt.query.v != oldRt.query.v) {
-          // Exit fullscreen if currently in fullscreen
-          // if (this.$refs.player) this.$refs.player.webkitExitFullscreen();
-          // Reset player and run getVideo function again
-          // this.startTime = Math.floor(Date.now() / 1000);
-          // this.getVideo();
-          clearInterval(this.interval);
+        if (newRt.path === "/watch" && newRt.query.v && newRt.query.v != oldRt.query.v) {
           Object.assign(this.$data, this.initializeState());
-          this.mountedInit();
-          // Switching videos inside /watch reuses this component instance
-          // (same route), so stale back-actions from the previous video
-          // (fullscreen exit, comment dismiss, etc.) would otherwise linger
-          // in the shared back-stack and get consumed by the next back press.
-          this.$vuetube.resetBackActions();
+          this.resetPage();
         }
+      },
+    },
+    // Immediate: the video is already loaded when the mini-player is expanded
+    loaded: {
+      immediate: true,
+      handler(value) {
+        if (!value) return;
+        this.playlistsCheckbox = this.playlists?.map(
+          (playlist) =>
+            playlist.videos.findIndex(
+              (playlistVideo) => playlistVideo.id === this.video.id
+            ) !== -1
+        );
       },
     },
   },
@@ -573,81 +627,34 @@ export default {
 
       // this.$youtube.getAPI();
     }
-    this.mountedInit();
-    this.$vuetube.resetBackActions();
-  },
-  beforeUnmount() {
-    clearInterval(this.interval);
+    this.resetPage();
   },
 
   methods: {
-    getVideo() {
-      this.loaded = false;
-      this.videoError = null;
-
-      const tvParams = this.$store.state.pendingTvParams;
-      this.$youtube.getVid(this.$route.query.v,this.$route.query.list, tvParams).then((result) => {
-        // TODO: sourt "tiny" (no qualityLabel) as audio and rest as video
-        // Drop premium/alt-track (xtags) variants from the video candidates, and keep
-        // the audio filter on its own line so no video-only or duplicate formats leak in.
-        const videoSources = result.availableResolutionsAdaptive
-          .filter(s => !s.xtags && s.mimeType.includes("video"));
-        const audioSources = result.availableResolutionsAdaptive
-          .filter(s => s.mimeType.includes("audio"));
-        this.sources = videoSources.concat(audioSources);
-        this.captions = result.captions;
-        this.storyboards = result.storyboards;
-        console.log("Video info data", result);
-        this.video = result;
-        // this.video.endscreen = result.endscreen ? result.endscreen : null;
-        this.video.title = this.video.title ? this.video.title : "null";
-        this.video.channelName = this.video.channelName ? this.video.channelName : "null";
-
-        //---   Content Stuff   ---//
-        // this.interactions[0].value = result.metadata.likes.toLocaleString();
-        this.$youtube.getReturnYoutubeDislike(this.$route.query.v, (data) => {
-          this.likes = result.metadata.likesShort || result.metadata.likes || data.likes;
-          this.dislikes = data.dislikes;
-          this.interactions[0].value = this.likes?.toLocaleString();
-          this.interactions[1].value = this.dislikes?.toLocaleString();
-        });
-        this.loaded = true;
-        this.recommends = result.renderedData.recommendations;
-        console.log("recommendations:", this.recommends);
-
-        // Store To History
-        this.$store.commit("history/addHistory", {
-          id: this.video.id,
-          title: this.video.title,
-          channel: this.video.channelName,
-        });
-
-        this.playlistsCheckbox = this.playlists?.map(
-          (playlist) =>
-            playlist.videos.findIndex(
-              (playlistVideo) => playlistVideo.id === this.video.id
-            ) !== -1
-        );
-
-        //---   API WatchTime call   ---//
-        if (this.$store.state.watchTelemetry || true) {
-          this.playbackTracking = result.playbackTracking;
-          this.cpn = getCpn();
-        }
-      }).catch((error) => {
-        console.error("Video load error", error);
-        this.videoError = error.playability || {
-          title: "Could not load video",
-          description: error.message,
-        };
-        this.recommends = this.videoError.recommendations || null;
+    resetPage() {
+      //  Reset vertical scrolling
+      const scrollableList = document.querySelectorAll(".overflow-y-auto");
+      scrollableList.forEach((scrollable) => {
+        scrollable.scrollTo(0, 0);
       });
-
-
-      if (!document.pictureInPictureEnabled) {
-        //this.interactions[this.interactions.length - 1].disabled = true;
-        //this.interactions[this.interactions.length - 1].hidden = true;
-      }
+      // Stale back-actions from the previous video (fullscreen exit, comment
+      // dismiss, etc.) would otherwise get consumed by the next back press.
+      this.$vuetube.resetBackActions();
+      // Back minimizes the player.
+      this.$vuetube.addBackAction(
+        new backType(
+          () => leaveWatch(this.$router),
+          () => this.$route.path === "/watch" && !window.history.state?.back
+        )
+      );
+    },
+    leave() {
+      leaveWatch(this.$router);
+    },
+    close() {
+      // Cleared by the global player once the next page is shown
+      this.session.closing = true;
+      leaveWatch(this.$router);
     },
     callMethodByName(name) {
       // Helper function needed because of issues when directly calling method
@@ -663,6 +670,7 @@ export default {
     },
     async share() {
       // this.share = !this.share;
+      const time = document.getElementById("playerVideo")?.currentTime || 0;
       await Share.share({
         title: this.video.title,
         text: this.video.title,
@@ -670,109 +678,15 @@ export default {
           "https://youtu.be/" +
           this.$route.query.v +
           "?t=" +
-          Math.round(this.$refs.player.getPlayer().currentTime) +
+          Math.round(time) +
           "s",
         dialogTitle: "Share video",
       });
-    },
-    // Port of TrackingService/TrackingApi from MediaServiceCore.
-    startWatchTime() {
-      this.watchLengthSec = parseFloat(this.video.lengthSeconds) || 0;
-      this.watchOldPositionSec = 0; // mPosition - last known position of the open record
-      this.watchRecordOpen = false; // containsRecord()
-      this.watchRecordUpdatedAt = 0;
-      this.updateWatchTime();
-      clearInterval(this.interval);
-      this.interval = setInterval(this.updateWatchTime, 10000);
-    },
-
-    // TrackingService.updateWatchTimeFull
-    updateWatchTime() {
-      const player = this.$refs.player.getPlayer();
-      const positionSec = player.currentTime;
-      const lengthSec = this.watchLengthSec;
-
-      const startPointTime = 30; // start watching after 0.5 minute
-      const outdatedRecordTime = 30 * 60 * 1000; // create new history record if last watchtime request was 30 minutes ago
-      const endRecordTime = lengthSec * 0.02; // if video is almost watched (more than 98% watched),
-
-      const oldPositionSec = this.watchRecordOpen
-        ? this.watchOldPositionSec
-        : (positionSec < startPointTime ? 0 : positionSec);
-
-      const isVideoAlmostWatched = lengthSec > 0 && lengthSec - positionSec < endRecordTime;
-
-      if (isVideoAlmostWatched) {
-        this.sendPlaybackStats({ cpn: this.cpn, final: 1 });
-        this.sendWatchtimeStats({ cpn: this.cpn, final: 1, st: lengthSec, et: lengthSec, cmt: lengthSec });
-        this.watchOldPositionSec = lengthSec;
-      } else {
-        const needNewRecord = !this.watchRecordOpen || Date.now() - this.watchRecordUpdatedAt > outdatedRecordTime;
-        if (needNewRecord) {
-          this.sendPlaybackStats({ cpn: this.cpn, len: lengthSec, cmt: oldPositionSec });
-        }
-        this.sendWatchtimeStats({ cpn: this.cpn, len: lengthSec, st: oldPositionSec, et: positionSec, cmt: positionSec });
-        this.watchOldPositionSec = positionSec;
-      }
-      this.watchRecordOpen = true;
-      this.watchRecordUpdatedAt = Date.now();
-    },
-
-    sendPlaybackStats(params) {
-      this.$youtube.saveApiStats(
-        { ver: 2, ...params },
-        this.playbackTracking.videostatsPlaybackUrl.baseUrl,
-      );
-    },
-
-    sendWatchtimeStats(params) {
-      this.$youtube.saveApiStats(
-        { ver: 2, ...params },
-        this.playbackTracking.videostatsWatchtimeUrl.baseUrl,
-      );
     },
 
     initializeState() {
       return {
         moreMenu: false,
-        interactions: [
-          {
-            name: "Likes",
-            icon: "mdi-thumb-up-outline",
-            // action: this.like(),
-            actionName: "like",
-            value: this.likes,
-            disabled: true,
-          },
-          {
-            name: "Dislikes",
-            icon: "mdi-thumb-down-outline",
-            // action: this.dislike(),
-            actionName: "dislike",
-            value: this.dislikes,
-            disabled: true,
-          },
-          {
-            name: "Share",
-            icon: "mdi-share-outline",
-            // action: this.share(),
-            actionName: "share",
-            disabled: false,
-          },
-          {
-            name: "Save",
-            icon: "mdi-plus-box-multiple-outline",
-            // action: this.save()
-            actionName: "save",
-            disabled: false,
-          },
-          // {
-          //   name: "Speed",
-          //   icon: "mdi-speedometer",
-          //   actionName: "speed",
-          //   disabled: false,
-          // },
-        ],
         moreMenuItems: [
           {
             name: "PiP",
@@ -785,28 +699,10 @@ export default {
         collabSheet: false,
         showComments: false,
         // share: false,
-        sources: [],
-        storyboards: null,
-        captions: [],
-        recommends: null,
-        loaded: false,
-        videoError: null,
-        interval: null,
-        video: null,
         backHierarchy: [],
         saveDialog: false,
         playlistsCheckbox: [],
       };
-    },
-
-    mountedInit() {
-      this.startTime = Math.floor(Date.now() / 1000);
-      this.getVideo();
-      //  Reset vertical scrolling
-      const scrollableList = document.querySelectorAll(".overflow-y-auto");
-      scrollableList.forEach((scrollable) => {
-        scrollable.scrollTo(0, 0);
-      });
     },
 
     // Toggle this.showComments to true or false. If it is true, then add the dismiss function to backStack.

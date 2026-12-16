@@ -173,6 +173,8 @@ export default {
       removevp9: "Remove VP9 video codec",
       autoplay: "Autoplay next video",
       autoplayDescription: "When a video ends, the next one starts after a 5 second countdown. Playlists always play on.",
+      miniPlayerDrag: "Move the mini-player freely",
+      miniPlayerDragDescription: "Drag the mini-player to any place on the screen.",
     }
   },
 

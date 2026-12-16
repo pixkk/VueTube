@@ -1,5 +1,4 @@
 <template>
-  <!-- // TODO: down: () => minimize, -->
   <div
     ref="vidcontainer"
     class="d-flex flex-column bg-black justify-center"
@@ -10,7 +9,7 @@
       maxHeight: isFullscreen ? '' : '50vh',
       // paddingTop: isFullscreen && !verticalFullscreen ? '' : 'env(safe-area-inset-top)',
       borderRadius:
-        $store.state.tweaks.roundWatch && !isFullscreen
+        $store.state.tweaks.roundWatch && !isFullscreen && !mini
           ? `${$store.state.tweaks.roundTweak / 3}rem ${
               $store.state.tweaks.roundTweak / 3
             }rem 0rem 0rem !important`
@@ -34,7 +33,7 @@
       }"
         mediagroup="vuetubecute"
         width="100%"
-        :src="hls || dash ? '' : vidSrc"
+        :src="hls || dash || !vidSrc ? undefined : vidSrc"
         style="transition: filter 0.15s ease-in-out, transform 0.15s linear; vertical-align: middle;"
         :height="isFullscreen ? '100%' : 'auto'"
         :class="
@@ -56,7 +55,7 @@
         maxWidth: '100%',
         maxHeight: isFullscreen ? '100%' : '50vh',
         borderRadius:
-          $store.state.tweaks.roundWatch && !isFullscreen
+          $store.state.tweaks.roundWatch && !isFullscreen && !mini
             ? `${$store.state.tweaks.roundTweak / 3}rem ${
                 $store.state.tweaks.roundTweak / 3
               }rem 0rem 0rem !important`
@@ -92,7 +91,7 @@
       />
 
     <div
-      v-if="nextCard"
+      v-if="nextCard && !mini"
       class="next-card bg-black d-flex flex-column justify-center"
       :class="{ 'next-card-fullscreen': isFullscreen }"
     >
@@ -236,7 +235,7 @@
         style="width: 100%; margin-top: 0.5rem; filter: drop-shadow(0 0 0.5rem #000)"
         class="d-flex justify-center px-2"
       >
-        <minimize />
+        <minimize @click="$emit('minimize')" />
         <div v-if="isFullscreen" class="pt-2" @click.self="controlsHandler()">
           <h4 style="color: #ffffff">{{ video.title }}</h4>
           <div style="color: #aaa; font-size: 0.75rem">
@@ -265,7 +264,7 @@
               $store.commit('player/setLoop', $refs.player.loop)
           "
         />
-        <close />
+        <close @click="$emit('close')" />
       </div>
       <!-- top controls row end -->
 
@@ -287,7 +286,8 @@
           variant="text"
           color="white"
           class="mx-12"
-          disabled
+          :disabled="!hasPrevious"
+          @click="$emit('previous')"
         >
           <v-icon size="2rem" color="white">mdi-skip-previous</v-icon>
         </v-btn>
@@ -377,7 +377,7 @@
     <!-- controls container end -->
 
     <progressbar
-      v-if="$refs.player"
+      v-if="$refs.player && !mini"
       :current-time="liveNoDvr ? $refs.player.duration : $refs.player.currentTime"
       :duration="$refs.player.duration"
       :fullscreen="isFullscreen"
@@ -390,7 +390,7 @@
 
     <seekbar
       v-if="$refs.player"
-      v-show="!isFullscreen || controls"
+      v-show="!mini && (!isFullscreen || controls)"
       :duration="$refs.player.duration"
       :min-time="liveWindow && !liveNoDvr ? liveWindow.minSec : 0"
       :fullscreen="isFullscreen"
@@ -471,14 +471,34 @@ export default {
     loop,
     settings
   },
+  emits: ["ready", "next", "previous", "minimize", "close", "fullscreen", "autoplay-countdown"],
   props: {
     video: {
       type: Object,
       required: true,
     },
-    sources: {
+    streams: {
       type: Array,
       required: true,
+    },
+    // Playlist the video was opened in
+    list: {
+      type: String,
+      default: null,
+    },
+    // Start position (seconds), applied only when a new video loads
+    startTime: {
+      type: Number,
+      default: null,
+    },
+    // Floating mini-player over other pages
+    mini: {
+      type: Boolean,
+      default: false,
+    },
+    hasPrevious: {
+      type: Boolean,
+      default: false,
     },
     captions: {
       type: Array,
@@ -493,6 +513,7 @@ export default {
   },
   data() {
     return {
+      sources: [],
       audioSources: [],
       isPIP: false,
       isFullscreen: false,
@@ -545,273 +566,12 @@ export default {
       lastLoadingStarted: 0,
     };
   },
-  async mounted() {
-    this.$emit("ready");
+  mounted() {
     // Timestamp links in the description and comments of this video
     this.onSeekRequest = (event) => this.userSeek(event.detail);
     window.addEventListener(constants.SEEK_EVENT, this.onSeekRequest);
 
-    this.isSegment = false;
-    this.poster = await $youtube.getThumbnail(this.$route.query.v, '', []);
-    this.loadWebCaptions();
-
-    console.log("SPSR BLCK" + this.sponsorBlocks);
-    if (
-      this.sponsorBlocks.length <= 0 &&
-      this.$store.state.sponsorBlockIntegration === true
-    ) {
-      this.$youtube.getSponsorBlock(this.video.id, (data) => {
-        console.warn("sbreturn", data.segments);
-
-        this.sponsorBlocks = data;
-        data.segments?.forEach((block) => {
-          if (block.category === "music_offtopic") {
-            this.isMusic = true;
-            this.$refs.player.playbackRate = 1;
-          }
-        });
-
-      });
-    } else {
-
-    }
-
     this.vid = this.$refs.player;
-    // this.aud = this.$refs.audio;
-
-    // TODO: detect this.isMusic from the video or channel metadata instead of just SB segments
-
-
-    /**
-     * Video quality selection which device can play normally
-     * @returns {number[]}
-     */
-    function getPreferredQuality() {
-      let width;
-      let height;
-      // Detecting device - https://stackoverflow.com/a/11381730/18543384
-      window.mobileCheck = function () {
-        let check = false;
-        (function (a) {
-          if (
-            /(android|bb\d+|meego).+mobile|avantgo|bada\/|blackberry|blazer|compal|elaine|fennec|hiptop|iemobile|ip(hone|od)|iris|kindle|lge |maemo|midp|mmp|mobile.+firefox|netfront|opera m(ob|in)i|palm( os)?|phone|p(ixi|re)\/|plucker|pocket|psp|series(4|6)0|symbian|treo|up\.(browser|link)|vodafone|wap|windows ce|xda|xiino/i.test(
-              a
-            ) ||
-            /1207|6310|6590|3gso|4thp|50[1-6]i|770s|802s|a wa|abac|ac(er|oo|s-)|ai(ko|rn)|al(av|ca|co)|amoi|an(ex|ny|yw)|aptu|ar(ch|go)|as(te|us)|attw|au(di|\-m|r |s )|avan|be(ck|ll|nq)|bi(lb|rd)|bl(ac|az)|br(e|v)w|bumb|bw\-(n|u)|c55\/|capi|ccwa|cdm\-|cell|chtm|cldc|cmd\-|co(mp|nd)|craw|da(it|ll|ng)|dbte|dc\-s|devi|dica|dmob|do(c|p)o|ds(12|\-d)|el(49|ai)|em(l2|ul)|er(ic|k0)|esl8|ez([4-7]0|os|wa|ze)|fetc|fly(\-|_)|g1 u|g560|gene|gf\-5|g\-mo|go(\.w|od)|gr(ad|un)|haie|hcit|hd\-(m|p|t)|hei\-|hi(pt|ta)|hp( i|ip)|hs\-c|ht(c(\-| |_|a|g|p|s|t)|tp)|hu(aw|tc)|i\-(20|go|ma)|i230|iac( |\-|\/)|ibro|idea|ig01|ikom|im1k|inno|ipaq|iris|ja(t|v)a|jbro|jemu|jigs|kddi|keji|kgt( |\/)|klon|kpt |kwc\-|kyo(c|k)|le(no|xi)|lg( g|\/(k|l|u)|50|54|\-[a-w])|libw|lynx|m1\-w|m3ga|m50\/|ma(te|ui|xo)|mc(01|21|ca)|m\-cr|me(rc|ri)|mi(o8|oa|ts)|mmef|mo(01|02|bi|de|do|t(\-| |o|v)|zz)|mt(50|p1|v )|mwbp|mywa|n10[0-2]|n20[2-3]|n30(0|2)|n50(0|2|5)|n7(0(0|1)|10)|ne((c|m)\-|on|tf|wf|wg|wt)|nok(6|i)|nzph|o2im|op(ti|wv)|oran|owg1|p800|pan(a|d|t)|pdxg|pg(13|\-([1-8]|c))|phil|pire|pl(ay|uc)|pn\-2|po(ck|rt|se)|prox|psio|pt\-g|qa\-a|qc(07|12|21|32|60|\-[2-7]|i\-)|qtek|r380|r600|raks|rim9|ro(ve|zo)|s55\/|sa(ge|ma|mm|ms|ny|va)|sc(01|h\-|oo|p\-)|sdk\/|se(c(\-|0|1)|47|mc|nd|ri)|sgh\-|shar|sie(\-|m)|sk\-0|sl(45|id)|sm(al|ar|b3|it|t5)|so(ft|ny)|sp(01|h\-|v\-|v )|sy(01|mb)|t2(18|50)|t6(00|10|18)|ta(gt|lk)|tcl\-|tdg\-|tel(i|m)|tim\-|t\-mo|to(pl|sh)|ts(70|m\-|m3|m5)|tx\-9|up(\.b|g1|si)|utst|v400|v750|veri|vi(rg|te)|vk(40|5[0-3]|\-v)|vm40|voda|vulc|vx(52|53|60|61|70|80|81|83|85|98)|w3c(\-| )|webc|whit|wi(g |nc|nw)|wmlb|wonu|x700|yas\-|your|zeto|zte\-/i.test(
-              a.substr(0, 4)
-            )
-          )
-            check = true;
-        })(navigator.userAgent || navigator.vendor || window.opera);
-        return check;
-      };
-      // The smartphone screen width is smaller than the length (1080x1920).
-      // On a computer, the opposite is true (1920x1080).
-      // Detecting smaller side of the display.
-      if (window.mobileCheck) {
-        width = window.screen.width * window.devicePixelRatio;
-        height = window.screen.height * window.devicePixelRatio;
-      } else {
-        width = window.screen.height * window.devicePixelRatio;
-        height = window.screen.width * window.devicePixelRatio;
-      }
-      return [width, height];
-    }
-
-    // TODO: this.$store.state.player.quality, check if exists and select the closest one
-    let displayInfo = getPreferredQuality();
-    let indexOfPreferredQuality = -1;
-    let indexOfPreferredQualityAuto = -1;
-    let indexOfPreferredAudioQuality = -1;
-    // console.warn(displayInfo);
-    // iOS (Safari/WKWebView) doesn't support VP9/AV1/Opus in <video> or MSE,
-    // so those sources must always be excluded there regardless of the manual toggle.
-    const isIOS = Capacitor.getPlatform() === "ios";
-    for (let i = this.sources.length; i > 0; i--) {
-      if (i === this.sources.length) continue;
-      // console.log(this.sources[i].mimeType.toLowerCase());
-      // console.log('video/webm; codecs="vp9"'.indexOf("vp9"));
-      const mimeType = this.sources[i].mimeType.toLowerCase();
-      const isVP9 = mimeType.indexOf("vp9") >= 0 || mimeType.indexOf("vp09") >= 0;
-      const isUnsupportedOnIOS =
-        isVP9 ||
-        mimeType.indexOf("av01") >= 0 ||
-        mimeType.indexOf("opus") >= 0 ||
-        mimeType.indexOf("webm") >= 0;
-      if (
-        (isVP9 && localStorage.getItem("removeVP9Codec") === "true") ||
-        (isIOS && isUnsupportedOnIOS)
-      ) {
-        this.sources.splice(i, 1);
-      }
-    }
-    this.sources.splice(0, 1);
-
-    let videoSFromStorage = localStorage.getItem("videoQuality") || null;
-    let videoCodecFromStorage = localStorage.getItem("videoCodec") || null;
-
-    for (let i = this.sources.length; i > 0; i--) {
-      if (i === this.sources.length) continue;
-      else {
-        // if quality height <= to the smaller side of the display,
-        // write the index of the source to a variable indexOfPreferredQuality.
-        if (
-          this.sources[i].height <= displayInfo[1] &&
-          this.sources[i].mimeType.includes("video")
-        ) {
-          indexOfPreferredQualityAuto = i;
-        }
-        // if (this.sources[i]?.audioQuality && this.sources[i]?.audioQuality === "AUDIO_QUALITY_MEDIUM") {
-        //   // this.audSrc = this.sources[i].url;
-        // }
-        if ((videoSFromStorage || videoCodecFromStorage) && this.sources[i].mimeType.includes("video")) {
-          if (this.sources[i].mimeType.includes(videoCodecFromStorage) && this.sources[i].qualityLabel.includes(videoSFromStorage)){
-            indexOfPreferredQuality = i;
-          }
-        }
-      }
-    }
-
-
-    if (indexOfPreferredQuality === -1) {
-      for (let i = this.sources.length; i > 0; i--) {
-        if (i === this.sources.length) continue;
-        else {
-          if ((videoSFromStorage || videoCodecFromStorage) && this.sources[i].mimeType.includes("video")) {
-            let ql = videoSFromStorage.split("p");
-            if (this.sources[i].mimeType.includes(videoCodecFromStorage) && this.sources[i].qualityLabel.includes(ql[0])){
-              indexOfPreferredQuality = i;
-            }
-          }
-        }
-      }
-    }
-    if (indexOfPreferredQuality === -1) {
-      for (let i = this.sources.length; i > 0; i--) {
-        if (i === this.sources.length) continue;
-        else {
-          if ((videoSFromStorage || videoCodecFromStorage) && this.sources[i].mimeType.includes("video")) {
-            let ql = videoSFromStorage.split("p");
-            if (this.sources[i].qualityLabel.includes(ql[0])){
-              indexOfPreferredQuality = i;
-            }
-          }
-        }
-      }
-    }
-
-    if (indexOfPreferredQuality === -1) {
-      // indexOfPreferredQuality = indexOfPreferredQualityAuto;
-      indexOfPreferredQuality = 0;
-    }
-
-
-    // let audioCodecFromStorage = localStorage.getItem("audioCodec");
-
-    // Make separate array with audio only
-    for (let i = 0; i < this.sources.length; i++) {
-      if (this.sources[i].mimeType.indexOf("audio") > -1) {
-        if (this.sources[i]?.audioTrack !== undefined) {
-          if (this.sources[i].audioQuality !== "AUDIO_QUALITY_LOW") {
-            this.audioSources.push(this.sources[i]);
-          }
-          if (this.sources[i].audioTrack?.audioIsDefault === Boolean("true")) {
-            if (localStorage.getItem("audioTrackId") === undefined || localStorage.getItem("audioTrackId") === null) {
-              localStorage.setItem("audioTrackId", this.sources[i].audioTrack.id);
-            }
-          }
-        }
-        else {
-          this.audioSources.push(this.sources[i]);
-        }
-      }
-    }
-    for (let i = this.sources.length; i > 0; i--) {
-      if (i === this.sources.length) continue;
-      else {
-        if (this.sources[i].mimeType.indexOf("audio") > -1) {
-          // this.sources[i].remove();
-          this.sources.splice(i, 1);
-        }
-      }
-    }
-    let audioSFromStorage = localStorage.getItem("audioQuality") || null;
-    let audioCodecFromStorage = localStorage.getItem("audioQualityCodec") || null;
-// Sort by bitrate audio
-    if (this.audioSources[0]?.audioTrack === undefined) {
-      this.audioSources = this.audioSources.sort((a, b) => b?.bitrate - a?.bitrate);
-      console.warn(this.audioSources);
-      for (let i = 0; i < this.audioSources.length; i++) {
-        if (this.audioSources[i]?.audioQuality && this.audioSources[i]?.audioQuality !== "AUDIO_QUALITY_LOW") {
-
-          // let audioCodecFromStorage = localStorage.getItem("audioCodec");
-          if (audioSFromStorage) {
-            if (audioSFromStorage === this.audioSources[i].itag.toString()) {
-              // this.audSrc = this.audioSources[i].url;
-              indexOfPreferredAudioQuality = i;
-              break;
-            }
-          }
-        }
-      }
-      if (indexOfPreferredAudioQuality === -1) {
-        // this.audSrc = this.audioSources[0].url;
-      }
-    }
-
-    this.vidSrc = this.sources[indexOfPreferredQuality].url;
-    // console.warn(this.vidSrc);
-    // this.$refs.player.type = this.sources[indexOfPreferredQuality].mimeType;
-    // this.prebuffer(this.sources[indexOfPreferredQuality].url);
-
-    this.audioSources.sort((a, b) => a?.audioTrack?.displayName?.localeCompare(b?.audioTrack?.displayName));
-
-    let dubIsFound = false;
-    this.audioSources.forEach((source) => {
-      if (dubIsFound) {
-        return;
-      }
-        // this.audSrc = source.url;
-      // console.log(source.audioTrack?.audioIsDefault);
-      if (source?.audioTrack !== undefined) {
-        if (localStorage.getItem("audioTrackId") !== undefined) {
-          if (source.audioTrack?.id === localStorage.getItem("audioTrackId")) {
-            // this.audSrc = source.url;
-            dubIsFound = true;
-          }
-        }
-
-      }
-      else {
-      //   Nothing.
-      }
-
-    });
-    if (!dubIsFound) {
-      this.audioSources.forEach((source) => {
-        if (dubIsFound) {
-          return;
-        }
-        if (source?.audioTrack !== undefined) {
-          if (localStorage.getItem("audioTrackId") !== undefined) {
-            if (source.audioTrack?.id.split(".")[0] === localStorage.getItem("audioTrackId").split(".")[0]) {
-              // this.audSrc = source.url;
-              dubIsFound = true;
-            }
-            else {
-              if (source.audioTrack.audioIsDefault === Boolean("true")) {
-                // this.audSrc = source.url;
-              }
-            }
-          }
-        }
-      });
-    }
-    this.currentVideoFormat = this.sources[indexOfPreferredQuality];
-    this.currentAudioFormat = this.audioSources[0];
-
-    // this.aud.addEventListener("loadeddata", this.loadedAudioEvent);
-
     this.$refs.player.addEventListener("timeupdate", this.timeUpdateEvent);
     this.$refs.player.addEventListener("progress", this.progressEvent);
     this.$refs.player.addEventListener("seeking", this.seekingEvent);
@@ -819,38 +579,8 @@ export default {
     this.$refs.player.addEventListener("waiting", this.waitingEvent);
     this.$refs.player.addEventListener("playing", this.playingEvent);
     this.$refs.player.addEventListener("ended", this.endedEvent);
-    this.isLive = this.video.isLive;
-    this.liveNoDvr = !!this.video.isLive && this.video.isLiveDvrEnabled === false;
 
-    if (this.isLive) {
-      this.hls = this.video.hls;
-      this.dash = this.video.dash;
-      if (this.hls) {
-        this.hlsStream = new Hls();
-        this.hlsStream.loadSource(this.hls);
-        this.hlsStream.attachMedia(this.vid);
-      } else if (this.dash) {
-        this.dashStream = dashjs.MediaPlayer().create();
-        this.dashStream.initialize(this.vid, this.dash, true);
-      }
-    }
-
-    if (
-      this.video.metadata?.ustreamerConfig &&
-      this.video.metadata?.serverAbrStreamingUrl
-    ) {
-      let startTimeSec = 0;
-      const url = new URL(window.location.href);
-      const tParam = url.searchParams.get("t");
-      if (tParam) {
-        startTimeSec = parseInt(tParam.replace(/[^0-9]/g, '')) || 0;
-      }
-      this.loadCombinedViaSabr(null, null, startTimeSec);
-    } else {
-      const url = new URL(window.location.href);
-      const tParam = url.searchParams.get("t");
-      this.setStartTime(tParam);
-    }
+    this.loadVideo();
   },
   created() {
     this._orientationChangeHandler = (e) => {
@@ -867,7 +597,7 @@ export default {
         // Auto-enter fullscreen when the user physically rotates the
         // device to landscape while a (non-vertical) video is loaded,
         // instead of requiring an explicit tap on the fullscreen button.
-        if (!isPortrait && !this.isVerticalVideo && this.vid) {
+        if (!isPortrait && !this.isVerticalVideo && this.vid && !this.mini) {
           this.enterFullscreen(true);
         }
         return;
@@ -887,7 +617,7 @@ export default {
     // through screen.orientation's "change" event above.
     this._landscapeQuery = window.matchMedia("(orientation: landscape)");
     this._orientationMediaHandler = (e) => {
-      if (!this.isFullscreen && e.matches && !this.isVerticalVideo && this.vid) {
+      if (!this.isFullscreen && e.matches && !this.isVerticalVideo && this.vid && !this.mini) {
         this.enterFullscreen(true);
       }
     };
@@ -939,9 +669,6 @@ export default {
   },
   beforeUnmount() {
     window.removeEventListener(constants.SEEK_EVENT, this.onSeekRequest);
-    if (this.isFullscreen) this.exitFullscreen();
-    this.stopCaptions();
-    this.closeNextCard();
     this.cleanup();
     if (this._motionOrientationHandler) {
       window.removeEventListener("devicemotion", this._motionOrientationHandler);
@@ -960,13 +687,29 @@ export default {
     },
   },
   watch: {
+    video(newVideo, oldVideo) {
+      if (newVideo.id === oldVideo?.id) return;
+      this.resetStream();
+      this.loadVideo();
+    },
+    mini(value) {
+      if (!value) return;
+      if (this.isFullscreen) this.exitFullscreen();
+      clearTimeout(this.controls);
+      this.controls = false;
+    },
+    // The mini-player shows the countdown itself instead of the next-video card
+    autoplayCountdown(value) {
+      this.$emit("autoplay-countdown", value);
+    },
     controls() {
       this.scheduleCaptionsReserve();
     },
     seeking() {
       this.scheduleCaptionsReserve();
     },
-    isFullscreen() {
+    isFullscreen(value) {
+      this.$emit("fullscreen", value);
       this.scheduleCaptionsReserve();
     },
     customCaptionHtml(value, oldValue) {
@@ -974,6 +717,337 @@ export default {
     },
   },
   methods: {
+    // Everything that depends on the current video: runs on mount and again,
+    // in the same <video> element, every time the video prop changes.
+    loadVideo() {
+      const id = this.video.id;
+      // Copy: the selection below removes entries, the prop belongs to the store
+      this.sources = [...this.streams];
+      this.audioSources = [];
+      this.isMusic = false;
+      this.hls = null;
+      this.dash = null;
+      this.liveWindow = null;
+      this.currentVideoFormat = null;
+      this.currentAudioFormat = null;
+      this.shortTransition = false;
+      this.isInternalSeek = false;
+      this.isUserSeeking = false;
+      this.wasPlayingBeforeSeek = false;
+      this.$emit("ready");
+
+      $youtube.getThumbnail(id, '', []).then((poster) => {
+        if (id === this.video.id) this.poster = poster;
+      });
+      this.loadWebCaptions();
+
+      if (this.$store.state.sponsorBlockIntegration === true) {
+        this.$youtube.getSponsorBlock(id, (data) => {
+          if (id !== this.video.id) return;
+          console.warn("sbreturn", data.segments);
+
+          this.sponsorBlocks = data;
+          data.segments?.forEach((block) => {
+            if (block.category === "music_offtopic") {
+              this.isMusic = true;
+              this.$refs.player.playbackRate = 1;
+            }
+          });
+
+        });
+      }
+
+      // TODO: detect this.isMusic from the video or channel metadata instead of just SB segments
+
+
+      /**
+       * Video quality selection which device can play normally
+       * @returns {number[]}
+       */
+      function getPreferredQuality() {
+        let width;
+        let height;
+        // Detecting device - https://stackoverflow.com/a/11381730/18543384
+        window.mobileCheck = function () {
+          let check = false;
+          (function (a) {
+            if (
+              /(android|bb\d+|meego).+mobile|avantgo|bada\/|blackberry|blazer|compal|elaine|fennec|hiptop|iemobile|ip(hone|od)|iris|kindle|lge |maemo|midp|mmp|mobile.+firefox|netfront|opera m(ob|in)i|palm( os)?|phone|p(ixi|re)\/|plucker|pocket|psp|series(4|6)0|symbian|treo|up\.(browser|link)|vodafone|wap|windows ce|xda|xiino/i.test(
+                a
+              ) ||
+              /1207|6310|6590|3gso|4thp|50[1-6]i|770s|802s|a wa|abac|ac(er|oo|s-)|ai(ko|rn)|al(av|ca|co)|amoi|an(ex|ny|yw)|aptu|ar(ch|go)|as(te|us)|attw|au(di|\-m|r |s )|avan|be(ck|ll|nq)|bi(lb|rd)|bl(ac|az)|br(e|v)w|bumb|bw\-(n|u)|c55\/|capi|ccwa|cdm\-|cell|chtm|cldc|cmd\-|co(mp|nd)|craw|da(it|ll|ng)|dbte|dc\-s|devi|dica|dmob|do(c|p)o|ds(12|\-d)|el(49|ai)|em(l2|ul)|er(ic|k0)|esl8|ez([4-7]0|os|wa|ze)|fetc|fly(\-|_)|g1 u|g560|gene|gf\-5|g\-mo|go(\.w|od)|gr(ad|un)|haie|hcit|hd\-(m|p|t)|hei\-|hi(pt|ta)|hp( i|ip)|hs\-c|ht(c(\-| |_|a|g|p|s|t)|tp)|hu(aw|tc)|i\-(20|go|ma)|i230|iac( |\-|\/)|ibro|idea|ig01|ikom|im1k|inno|ipaq|iris|ja(t|v)a|jbro|jemu|jigs|kddi|keji|kgt( |\/)|klon|kpt |kwc\-|kyo(c|k)|le(no|xi)|lg( g|\/(k|l|u)|50|54|\-[a-w])|libw|lynx|m1\-w|m3ga|m50\/|ma(te|ui|xo)|mc(01|21|ca)|m\-cr|me(rc|ri)|mi(o8|oa|ts)|mmef|mo(01|02|bi|de|do|t(\-| |o|v)|zz)|mt(50|p1|v )|mwbp|mywa|n10[0-2]|n20[2-3]|n30(0|2)|n50(0|2|5)|n7(0(0|1)|10)|ne((c|m)\-|on|tf|wf|wg|wt)|nok(6|i)|nzph|o2im|op(ti|wv)|oran|owg1|p800|pan(a|d|t)|pdxg|pg(13|\-([1-8]|c))|phil|pire|pl(ay|uc)|pn\-2|po(ck|rt|se)|prox|psio|pt\-g|qa\-a|qc(07|12|21|32|60|\-[2-7]|i\-)|qtek|r380|r600|raks|rim9|ro(ve|zo)|s55\/|sa(ge|ma|mm|ms|ny|va)|sc(01|h\-|oo|p\-)|sdk\/|se(c(\-|0|1)|47|mc|nd|ri)|sgh\-|shar|sie(\-|m)|sk\-0|sl(45|id)|sm(al|ar|b3|it|t5)|so(ft|ny)|sp(01|h\-|v\-|v )|sy(01|mb)|t2(18|50)|t6(00|10|18)|ta(gt|lk)|tcl\-|tdg\-|tel(i|m)|tim\-|t\-mo|to(pl|sh)|ts(70|m\-|m3|m5)|tx\-9|up(\.b|g1|si)|utst|v400|v750|veri|vi(rg|te)|vk(40|5[0-3]|\-v)|vm40|voda|vulc|vx(52|53|60|61|70|80|81|83|85|98)|w3c(\-| )|webc|whit|wi(g |nc|nw)|wmlb|wonu|x700|yas\-|your|zeto|zte\-/i.test(
+                a.substr(0, 4)
+              )
+            )
+              check = true;
+          })(navigator.userAgent || navigator.vendor || window.opera);
+          return check;
+        };
+        // The smartphone screen width is smaller than the length (1080x1920).
+        // On a computer, the opposite is true (1920x1080).
+        // Detecting smaller side of the display.
+        if (window.mobileCheck) {
+          width = window.screen.width * window.devicePixelRatio;
+          height = window.screen.height * window.devicePixelRatio;
+        } else {
+          width = window.screen.height * window.devicePixelRatio;
+          height = window.screen.width * window.devicePixelRatio;
+        }
+        return [width, height];
+      }
+
+      // TODO: this.$store.state.player.quality, check if exists and select the closest one
+      let displayInfo = getPreferredQuality();
+      let indexOfPreferredQuality = -1;
+      let indexOfPreferredQualityAuto = -1;
+      let indexOfPreferredAudioQuality = -1;
+      // console.warn(displayInfo);
+      // iOS (Safari/WKWebView) doesn't support VP9/AV1/Opus in <video> or MSE,
+      // so those sources must always be excluded there regardless of the manual toggle.
+      const isIOS = Capacitor.getPlatform() === "ios";
+      for (let i = this.sources.length; i > 0; i--) {
+        if (i === this.sources.length) continue;
+        // console.log(this.sources[i].mimeType.toLowerCase());
+        // console.log('video/webm; codecs="vp9"'.indexOf("vp9"));
+        const mimeType = this.sources[i].mimeType.toLowerCase();
+        const isVP9 = mimeType.indexOf("vp9") >= 0 || mimeType.indexOf("vp09") >= 0;
+        const isUnsupportedOnIOS =
+          isVP9 ||
+          mimeType.indexOf("av01") >= 0 ||
+          mimeType.indexOf("opus") >= 0 ||
+          mimeType.indexOf("webm") >= 0;
+        if (
+          (isVP9 && localStorage.getItem("removeVP9Codec") === "true") ||
+          (isIOS && isUnsupportedOnIOS)
+        ) {
+          this.sources.splice(i, 1);
+        }
+      }
+      this.sources.splice(0, 1);
+
+      let videoSFromStorage = localStorage.getItem("videoQuality") || null;
+      let videoCodecFromStorage = localStorage.getItem("videoCodec") || null;
+
+      for (let i = this.sources.length; i > 0; i--) {
+        if (i === this.sources.length) continue;
+        else {
+          // if quality height <= to the smaller side of the display,
+          // write the index of the source to a variable indexOfPreferredQuality.
+          if (
+            this.sources[i].height <= displayInfo[1] &&
+            this.sources[i].mimeType.includes("video")
+          ) {
+            indexOfPreferredQualityAuto = i;
+          }
+          // if (this.sources[i]?.audioQuality && this.sources[i]?.audioQuality === "AUDIO_QUALITY_MEDIUM") {
+          //   // this.audSrc = this.sources[i].url;
+          // }
+          if ((videoSFromStorage || videoCodecFromStorage) && this.sources[i].mimeType.includes("video")) {
+            if (this.sources[i].mimeType.includes(videoCodecFromStorage) && this.sources[i].qualityLabel.includes(videoSFromStorage)){
+              indexOfPreferredQuality = i;
+            }
+          }
+        }
+      }
+
+
+      if (indexOfPreferredQuality === -1) {
+        for (let i = this.sources.length; i > 0; i--) {
+          if (i === this.sources.length) continue;
+          else {
+            if ((videoSFromStorage || videoCodecFromStorage) && this.sources[i].mimeType.includes("video")) {
+              let ql = videoSFromStorage.split("p");
+              if (this.sources[i].mimeType.includes(videoCodecFromStorage) && this.sources[i].qualityLabel.includes(ql[0])){
+                indexOfPreferredQuality = i;
+              }
+            }
+          }
+        }
+      }
+      if (indexOfPreferredQuality === -1) {
+        for (let i = this.sources.length; i > 0; i--) {
+          if (i === this.sources.length) continue;
+          else {
+            if ((videoSFromStorage || videoCodecFromStorage) && this.sources[i].mimeType.includes("video")) {
+              let ql = videoSFromStorage.split("p");
+              if (this.sources[i].qualityLabel.includes(ql[0])){
+                indexOfPreferredQuality = i;
+              }
+            }
+          }
+        }
+      }
+
+      if (indexOfPreferredQuality === -1) {
+        // indexOfPreferredQuality = indexOfPreferredQualityAuto;
+        indexOfPreferredQuality = 0;
+      }
+
+
+      // let audioCodecFromStorage = localStorage.getItem("audioCodec");
+
+      // Make separate array with audio only
+      for (let i = 0; i < this.sources.length; i++) {
+        if (this.sources[i].mimeType.indexOf("audio") > -1) {
+          if (this.sources[i]?.audioTrack !== undefined) {
+            if (this.sources[i].audioQuality !== "AUDIO_QUALITY_LOW") {
+              this.audioSources.push(this.sources[i]);
+            }
+            if (this.sources[i].audioTrack?.audioIsDefault === Boolean("true")) {
+              if (localStorage.getItem("audioTrackId") === undefined || localStorage.getItem("audioTrackId") === null) {
+                localStorage.setItem("audioTrackId", this.sources[i].audioTrack.id);
+              }
+            }
+          }
+          else {
+            this.audioSources.push(this.sources[i]);
+          }
+        }
+      }
+      for (let i = this.sources.length; i > 0; i--) {
+        if (i === this.sources.length) continue;
+        else {
+          if (this.sources[i].mimeType.indexOf("audio") > -1) {
+            // this.sources[i].remove();
+            this.sources.splice(i, 1);
+          }
+        }
+      }
+      let audioSFromStorage = localStorage.getItem("audioQuality") || null;
+      let audioCodecFromStorage = localStorage.getItem("audioQualityCodec") || null;
+  // Sort by bitrate audio
+      if (this.audioSources[0]?.audioTrack === undefined) {
+        this.audioSources = this.audioSources.sort((a, b) => b?.bitrate - a?.bitrate);
+        console.warn(this.audioSources);
+        for (let i = 0; i < this.audioSources.length; i++) {
+          if (this.audioSources[i]?.audioQuality && this.audioSources[i]?.audioQuality !== "AUDIO_QUALITY_LOW") {
+
+            // let audioCodecFromStorage = localStorage.getItem("audioCodec");
+            if (audioSFromStorage) {
+              if (audioSFromStorage === this.audioSources[i].itag.toString()) {
+                // this.audSrc = this.audioSources[i].url;
+                indexOfPreferredAudioQuality = i;
+                break;
+              }
+            }
+          }
+        }
+        if (indexOfPreferredAudioQuality === -1) {
+          // this.audSrc = this.audioSources[0].url;
+        }
+      }
+
+      this.vidSrc = this.sources[indexOfPreferredQuality].url;
+      // console.warn(this.vidSrc);
+      // this.$refs.player.type = this.sources[indexOfPreferredQuality].mimeType;
+      // this.prebuffer(this.sources[indexOfPreferredQuality].url);
+
+      this.audioSources.sort((a, b) => a?.audioTrack?.displayName?.localeCompare(b?.audioTrack?.displayName));
+
+      let dubIsFound = false;
+      this.audioSources.forEach((source) => {
+        if (dubIsFound) {
+          return;
+        }
+          // this.audSrc = source.url;
+        // console.log(source.audioTrack?.audioIsDefault);
+        if (source?.audioTrack !== undefined) {
+          if (localStorage.getItem("audioTrackId") !== undefined) {
+            if (source.audioTrack?.id === localStorage.getItem("audioTrackId")) {
+              // this.audSrc = source.url;
+              dubIsFound = true;
+            }
+          }
+
+        }
+        else {
+        //   Nothing.
+        }
+
+      });
+      if (!dubIsFound) {
+        this.audioSources.forEach((source) => {
+          if (dubIsFound) {
+            return;
+          }
+          if (source?.audioTrack !== undefined) {
+            if (localStorage.getItem("audioTrackId") !== undefined) {
+              if (source.audioTrack?.id.split(".")[0] === localStorage.getItem("audioTrackId").split(".")[0]) {
+                // this.audSrc = source.url;
+                dubIsFound = true;
+              }
+              else {
+                if (source.audioTrack.audioIsDefault === Boolean("true")) {
+                  // this.audSrc = source.url;
+                }
+              }
+            }
+          }
+        });
+      }
+      this.currentVideoFormat = this.sources[indexOfPreferredQuality];
+      this.currentAudioFormat = this.audioSources[0];
+
+      this.isLive = this.video.isLive;
+      this.liveNoDvr = !!this.video.isLive && this.video.isLiveDvrEnabled === false;
+
+      if (this.isLive) {
+        this.hls = this.video.hls;
+        this.dash = this.video.dash;
+        if (this.hls) {
+          this.hlsStream = new Hls();
+          this.hlsStream.loadSource(this.hls);
+          this.hlsStream.attachMedia(this.vid);
+        } else if (this.dash) {
+          this.dashStream = dashjs.MediaPlayer().create();
+          this.dashStream.initialize(this.vid, this.dash, true);
+        }
+      }
+
+      if (
+        this.video.metadata?.ustreamerConfig &&
+        this.video.metadata?.serverAbrStreamingUrl
+      ) {
+        this.loadCombinedViaSabr(null, null, this.startTime || 0);
+      } else if (this.startTime) {
+        this.$refs.player.currentTime = this.startTime;
+      }
+    },
+    // Drops the current stream but keeps the <video> element, its listeners
+    // and the fullscreen state, so the next video plays in the same place.
+    resetStream() {
+      this.stopCaptions();
+      this.closeNextCard();
+      // The end of the previous video leaves the controls shown with no timer to hide them
+      clearTimeout(this.controls);
+      this.controls = false;
+      if (this.hlsStream) this.hlsStream.destroy();
+      if (this.dashStream) this.dashStream.reset();
+      this.hlsStream = null;
+      this.dashStream = null;
+      if (this.xhr) this.xhr.abort();
+      if (this.bufferingDetected) clearTimeout(this.bufferingDetected);
+      this.bufferingDetected = false;
+      if (this.videoAbortController) this.videoAbortController.abort();
+      if (this.audioAbortController) this.audioAbortController.abort();
+      this.videoAbortController = null;
+      this.audioAbortController = null;
+      this.videoMediaSource = null;
+      this.videoSourceBuffer = null;
+      this.audioSourceBuffer = null;
+
+      // Nothing of the previous video stays on screen while the next one loads
+      this.poster = "";
+      this.sponsorBlocks = [];
+      this.isSegment = false;
+      this.progress = 0;
+      this.buffered = 0;
+      this.videoEnded = false;
+      this.vidSrc = "";
+      this.$refs.player.pause();
+      this.$refs.player.removeAttribute("src");
+      this.$refs.player.load();
+    },
     scheduleCaptionsReserve() {
       requestAnimationFrame(() => this.updateCaptionsReserve());
     },
@@ -1187,7 +1261,7 @@ export default {
       if (!this.video.nextVideo) return;
       this.nextCard = true;
       // Playlists always play on, other videos only with autoplay enabled
-      if (this.$route.query.list || this.$store.state.player.autoplay) this.startAutoplayCountdown();
+      if (this.list || this.$store.state.player.autoplay) this.startAutoplayCountdown();
     },
     closeNextCard() {
       this.stopAutoplayCountdown();
@@ -1209,11 +1283,7 @@ export default {
     playNext() {
       this.closeNextCard();
       const next = this.video.nextVideo;
-      if (!next) return;
-      this.$store.commit("setPendingTvParams", next.params);
-      // Stay in the playlist only when it was opened explicitly, not in the auto-mix
-      const list = this.$route.query.list && next.playlistId ? `&list=${next.playlistId}` : "";
-      this.$router.push(`/watch?v=${next.videoId}${list}`);
+      if (next) this.$emit("next", next);
     },
     progressEvent() {
       // audio sync not needed — single MediaSource
@@ -1243,26 +1313,16 @@ export default {
       }
     },
     cleanup() {
-      if (this.hlsStream) this.hlsStream.destroy();
-      if (this.xhr) this.xhr.abort();
       if (this.isFullscreen) this.exitFullscreen();
-      if (this.bufferingDetected) clearTimeout(this.bufferingDetected);
-      if (this.videoAbortController) this.videoAbortController.abort();
-      if (this.audioAbortController) this.audioAbortController.abort();
-      this.videoMediaSource = null;
-      this.videoSourceBuffer = null;
-      // this.audioMediaSource = null;
-      this.audioSourceBuffer = null;
-
-      this.$refs.player.pause();
-      this.$refs.player.src = '';
-      this.$refs.player.load();
-      // screen.orientation.removeEventListener("change");
+      this.resetStream();
       this.$refs.player.removeEventListener("loadeddata", this.loadedDataEvent);
       this.$refs.player.removeEventListener("timeupdate", this.timeUpdateEvent);
       this.$refs.player.removeEventListener("progress", this.progressEvent);
+      this.$refs.player.removeEventListener("seeking", this.seekingEvent);
+      this.$refs.player.removeEventListener("seeked", this.seekedEvent);
       this.$refs.player.removeEventListener("waiting", this.waitingEvent);
       this.$refs.player.removeEventListener("playing", this.playingEvent);
+      this.$refs.player.removeEventListener("ended", this.endedEvent);
     },
     prebuffer(url) {
       this.xhr = new XMLHttpRequest();
@@ -1481,10 +1541,14 @@ export default {
     checkDimensions() {
       if (this.$refs.player.videoHeight > this.$refs.player.videoWidth) {
         this.isVerticalVideo = true;
-        this.fullscreenHandler(true);
+        if (this.mini) return;
+        if (this.isFullscreen && !this.verticalFullscreen) this.exitFullscreen();
+        if (!this.isFullscreen) this.enterFullscreen(true);
         this.controlsHandler();
       } else {
         this.isVerticalVideo = false;
+        if (this.isFullscreen && this.verticalFullscreen) this.exitFullscreen();
+        if (this.mini) return;
         // Device is already physically landscape (e.g. right after switching
         // to this video while the previous one was fullscreen) — enter
         // fullscreen immediately instead of waiting for an orientation
@@ -1639,13 +1703,6 @@ export default {
           }
         )
       );
-    },
-    setStartTime(startTime) {
-      // console.warn(startTime);
-      if (startTime) {
-        this.$refs.player.currentTime = parseInt(startTime.replace(/[^0-9]/g, ''));
-        this.$refs.player.currentTime = parseInt(startTime.replace(/[^0-9]/g, ''));
-      }
     },
     getPlayer() {
       return this.$refs.player;
