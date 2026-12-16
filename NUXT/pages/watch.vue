@@ -87,6 +87,13 @@
 
         <div class="d-flex flex-column px-4 mb-1">
           <div class="d-flex" style="gap: 8px">
+            <span
+              v-for="badge in video.subtitleBadges"
+              :key="badge.text"
+              class="subtitle-badge caption"
+              :aria-label="badge.label"
+              v-text="badge.text"
+            />
             <div class="d-flex flex-column">
               <div class="caption background--text" v-text="video.channelName" style=" width: max-content;" />
             </div>
@@ -742,6 +749,16 @@ export default {
 .title-fade {
   -webkit-mask-image: linear-gradient(to right, black 85%, transparent 100%);
   mask-image: linear-gradient(to right, black 85%, transparent 100%);
+}
+.subtitle-badge {
+  flex-shrink: 0;
+  align-self: center;
+  padding: 0 4px;
+  border-radius: 4px;
+  font-size: 0.7rem;
+  line-height: 1rem;
+  white-space: nowrap;
+  background: rgba(128, 128, 128, 0.2);
 }
 .comments {
   left: 0;

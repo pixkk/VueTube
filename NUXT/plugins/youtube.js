@@ -192,6 +192,10 @@ const innertubeModule = {
     }
   },
 
+  async getUpcomingState(id) {
+    return await InnertubeAPI.getUpcomingState(id);
+  },
+
   async getHashtag(params) {
     const response = await InnertubeAPI.browseAsync("hashtag", { browseId: "FEhashtag", params });
     if (!response.success)

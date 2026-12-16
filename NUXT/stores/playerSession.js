@@ -14,6 +14,8 @@ export const usePlayerSessionStore = defineStore("playerSession", {
     storyboards: null,
     loading: false,
     error: null,
+    // A scheduled live stream that has not started: { startTime, subtitle, pollDelayMs }
+    upcoming: null,
     likes: null,
     dislikes: null,
     // The element has the first frame of the current video
@@ -39,6 +41,7 @@ export const usePlayerSessionStore = defineStore("playerSession", {
       this.playerHeight = 0;
       this.closing = false;
       this.error = null;
+      this.upcoming = null;
       this.likes = null;
       this.dislikes = null;
       this.page = null;
@@ -54,7 +57,16 @@ export const usePlayerSessionStore = defineStore("playerSession", {
       this.page = page;
     },
 
+    setUpcoming(video) {
+      this.video = null;
+      this.page = video;
+      this.streams = [];
+      this.upcoming = video.upcoming;
+      this.loading = false;
+    },
+
     setResult({ video, streams, storyboards }) {
+      this.upcoming = null;
       this.video = video;
       this.page = video;
       this.streams = streams;
@@ -64,6 +76,7 @@ export const usePlayerSessionStore = defineStore("playerSession", {
 
     setError(error) {
       this.error = error;
+      this.upcoming = null;
       this.video = null;
       this.page = null;
       this.streams = [];

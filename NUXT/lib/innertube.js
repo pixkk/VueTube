@@ -889,13 +889,14 @@ class Innertube {
       ?.engagementPanelSectionListRenderer?.content?.structuredDescriptionContentRenderer?.items
       ?.find((i) => i.videoDescriptionHeaderRenderer)
       ?.videoDescriptionHeaderRenderer;
+    // A scheduled live stream: the waiting viewers come as runs, the date has no accessibility label
+    const tvViewCount = tvVidMeta.viewCount?.videoViewCountRenderer?.viewCount;
     const viewsText = descHeader?.views?.simpleText
-      || tvVidMeta.viewCount?.videoViewCountRenderer?.viewCount?.simpleText
+      || tvViewCount?.simpleText
+      || tvViewCount?.runs?.map((run) => run.text).join("")
       || "";
-    const dateText = tvVidMeta.dateText?.accessibility.accessibilityData.label
-      || tvVidMeta.dateText?.simpleText
-      || "";
-    const accessibilityLabel = tvVidMeta.dateText?.accessibility.accessibilityData.label || "";
+    const accessibilityLabel = tvVidMeta.dateText?.accessibility?.accessibilityData?.label || "";
+    const dateText = accessibilityLabel || tvVidMeta.dateText?.simpleText || "";
     return {
       contents: [
         {
@@ -1007,6 +1008,31 @@ class Innertube {
     };
   }
 
+  // Badges of the mobile watch page subtitle, next to the channel name. Until the mobile web
+  // /next of a signed-in user comes, the same badges from the TV videoMetadataRenderer
+  extractSubtitleBadges(mobileNext, tvVidMeta = null) {
+    const section = mobileNext.contents?.singleColumnWatchNextResults?.results?.results?.contents
+      ?.find((content) => content.slimVideoMetadataSectionRenderer)?.slimVideoMetadataSectionRenderer;
+    const subtitle = section?.contents
+      ?.find((content) => content.videoMetadataViewModel)
+      ?.videoMetadataViewModel.videoSubtitle?.videoSubtitleViewModel;
+    const badges = (subtitle?.badges || [])
+      .map((badge) => badge.badgeViewModel)
+      .filter((badge) => badge?.badgeText)
+      .map((badge) => ({
+        text: badge.badgeText,
+        label: badge.rendererContext?.accessibilityContext?.label || badge.badgeText,
+      }));
+    if (badges.length || !tvVidMeta) return badges;
+    return (tvVidMeta.badges || [])
+      .map((badge) => badge.metadataBadgeRenderer)
+      .filter((badge) => badge?.label)
+      .map((badge) => ({
+        text: badge.label,
+        label: badge.accessibilityData?.label || badge.label,
+      }));
+  }
+
   extractCollaborators(responseNext, mobileNext) {
     const panels = [...(responseNext.engagementPanels || []), ...(mobileNext.engagementPanels || [])]
       .map((p) => p.engagementPanelSectionListRenderer);
@@ -1081,7 +1107,33 @@ class Innertube {
       );
     }
 
-    return this.withPlayback(page, response.data);
+    const video = this.withPlayback(page, response.data);
+    if (playability.status === "LIVE_STREAM_OFFLINE") video.upcoming = this.parseUpcoming(playability);
+    return video;
+  }
+
+  // A scheduled live stream
+  parseUpcoming(playability) {
+    const liveStreamability = playability.liveStreamability?.liveStreamabilityRenderer;
+    const slate = liveStreamability?.offlineSlate?.liveStreamOfflineSlateRenderer;
+    return {
+      startTime: Number(slate?.scheduledStartTime) * 1000 || null,
+      subtitle: slate?.subtitleText?.simpleText
+        || slate?.subtitleText?.runs?.map((run) => run.text).join("")
+        || playability.reason
+        || "",
+      pollDelayMs: Number(liveStreamability?.pollDelayMs) || 15000,
+    };
+  }
+
+  async getUpcomingState(id) {
+    const response = await this.playerRequest(id);
+    if (this.isHttpError(response)) return null;
+    const playability = response.data?.playabilityStatus;
+    return {
+      status: playability?.status,
+      upcoming: playability?.status === "LIVE_STREAM_OFFLINE" ? this.parseUpcoming(playability) : null,
+    };
   }
 
   // Everything of the watch page that comes from /next. mobileNext: the mobile web
@@ -1114,10 +1166,15 @@ class Innertube {
         ? (tvVidMeta.title?.runs?.[0]?.text || "")
         : this.findSlimTitle(vidMetadata),
       ...this.extractChannelInfo(isTVResponse, tvOwner, vidMetadata),
+      subtitleBadges: this.extractSubtitleBadges(mobileNext, tvVidMeta),
       collaborators: collaborators.length > 1 ? collaborators : [],
       nextVideo: this.extractNextVideo(responseNext, isTVResponse, recommendations),
       // The TV view count replaces the /player one
-      tvViewCount: isTVResponse ? tvVidMeta.viewCount?.videoViewCountRenderer?.viewCount?.simpleText || null : null,
+      tvViewCount: isTVResponse
+        ? tvVidMeta.viewCount?.videoViewCountRenderer?.viewCount?.simpleText
+          || tvVidMeta.viewCount?.videoViewCountRenderer?.viewCount?.runs?.map((run) => run.text).join("")
+          || null
+        : null,
       isTVResponse,
       metadata: {
         contents: vidMetadata?.contents || [],

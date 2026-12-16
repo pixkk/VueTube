@@ -56,7 +56,19 @@
 
     <!-- Until the first frame-->
     <div v-else-if="!session.ready" class="global-player__loading">
-      <v-progress-circular indeterminate color="white" :size="mini ? 40 : 56" width="3" />
+      <!-- A scheduled live stream -->
+      <div v-if="session.upcoming" class="global-player__upcoming">
+        <template v-if="upcomingCountdown">
+          <div v-if="!mini" class="text-body-2">{{ lang.liveIn }}</div>
+          <div :class="mini ? 'text-subtitle-1' : 'text-h4'" class="font-weight-bold">{{ upcomingCountdown }}</div>
+        </template>
+        <template v-else>
+          <v-progress-circular indeterminate color="white" :size="mini ? 32 : 40" width="3" />
+          <div v-if="!mini" class="text-body-2 mt-2">{{ lang.waitingForLive }}</div>
+        </template>
+        <div v-if="!mini && session.upcoming.subtitle" class="text-caption">{{ session.upcoming.subtitle }}</div>
+      </div>
+      <v-progress-circular v-else indeterminate color="white" :size="mini ? 40 : 56" width="3" />
       <template v-if="!mini">
         <div class="global-player__loading-top d-flex px-2">
           <minimize @click="leaveWatch" />
@@ -178,6 +190,8 @@ export default {
     miniPosition: null,
     pointer: null,
     resize: null,
+    // Ticks every second while a scheduled live stream counts down
+    now: Date.now(),
   }),
 
   computed: {
@@ -186,6 +200,20 @@ export default {
     },
     nextVideo() {
       return this.session.page?.nextVideo || null;
+    },
+    lang() {
+      return this.$lang("global");
+    },
+    upcomingCountdown() {
+      const startTime = this.session.upcoming?.startTime;
+      if (!startTime || startTime <= this.now) return null;
+      const total = Math.floor((startTime - this.now) / 1000);
+      const hours = Math.floor(total / 3600);
+      const minutes = Math.floor((total % 3600) / 60);
+      const seconds = String(total % 60).padStart(2, "0");
+      return hours
+        ? `${hours}:${String(minutes).padStart(2, "0")}:${seconds}`
+        : `${minutes}:${seconds}`;
     },
     miniStyle() {
       if (!this.mini) return null;
@@ -278,6 +306,7 @@ export default {
     window.removeEventListener("resize", this.onWindowResize);
     document.removeEventListener("click", this.onLaunchClick, true);
     clearInterval(this.watchInterval);
+    this.stopUpcoming();
     this.resizeObserver.disconnect();
   },
 
@@ -407,17 +436,22 @@ export default {
       this.scheduleMiniControlsHide();
     },
 
-    async load(videoId, list, startTime, back = false) {
+    // refresh: the scheduled live stream on screen has started, its page and thumbnail stay
+    async load(videoId, list, startTime, back = false, refresh = false) {
       if (!back && this.session.videoId && this.session.videoId !== videoId) {
         this.session.previous.push({ videoId: this.session.videoId, list: this.session.list });
       }
       clearInterval(this.watchInterval);
-      this.$refs.player?.resetStream();
-      this.session.begin({ videoId, list, startTime });
-      const thumbnail = this.$youtube.getThumbnail(videoId, "max", []);
-      thumbnail.then((url) => {
-        if (url && this.session.videoId === videoId) this.session.setThumbnail(url);
-      });
+      this.stopUpcoming();
+      let thumbnail = Promise.resolve(this.session.thumbnail);
+      if (!refresh) {
+        this.$refs.player?.resetStream();
+        this.session.begin({ videoId, list, startTime });
+        thumbnail = this.$youtube.getThumbnail(videoId, "max", []);
+        thumbnail.then((url) => {
+          if (url && this.session.videoId === videoId) this.session.setThumbnail(url);
+        });
+      }
 
       let result;
       try {
@@ -443,21 +477,27 @@ export default {
       if (this.session.videoId !== videoId) return;
       console.log("Video info data", result);
 
-      // TODO: sourt "tiny" (no qualityLabel) as audio and rest as video
-      // Drop premium/alt-track (xtags) variants from the video candidates, and keep
-      // the audio filter on its own line so no video-only or duplicate formats leak in.
-      const videoSources = result.availableResolutionsAdaptive
-        .filter((s) => !s.xtags && s.mimeType.includes("video"));
-      const audioSources = result.availableResolutionsAdaptive
-        .filter((s) => s.mimeType.includes("audio"));
       result.title = result.title || "null";
       result.channelName = result.channelName || "null";
 
-      this.session.setResult({
-        video: result,
-        streams: videoSources.concat(audioSources),
-        storyboards: result.storyboards,
-      });
+      if (result.upcoming) {
+        // No streams before the start: the page is shown, the player waits
+        this.session.setUpcoming(result);
+      } else {
+        // TODO: sourt "tiny" (no qualityLabel) as audio and rest as video
+        // Drop premium/alt-track (xtags) variants from the video candidates, and keep
+        // the audio filter on its own line so no video-only or duplicate formats leak in.
+        const videoSources = result.availableResolutionsAdaptive
+          .filter((s) => !s.xtags && s.mimeType.includes("video"));
+        const audioSources = result.availableResolutionsAdaptive
+          .filter((s) => s.mimeType.includes("audio"));
+
+        this.session.setResult({
+          video: result,
+          streams: videoSources.concat(audioSources),
+          storyboards: result.storyboards,
+        });
+      }
 
       thumbnail.then(async (url) => {
         if (url) return;
@@ -465,14 +505,54 @@ export default {
         if (fallback && this.session.videoId === videoId) this.session.setThumbnail(fallback);
       });
 
-      this.$store.commit("history/addHistory", {
-        id: result.id,
-        title: result.title,
-        channel: result.channelName,
-      });
+      if (!refresh) {
+        this.$store.commit("history/addHistory", {
+          id: result.id,
+          title: result.title,
+          channel: result.channelName,
+        });
+      }
+
+      if (result.upcoming) {
+        this.watchUpcoming(videoId);
+        return;
+      }
 
       this.playbackTracking = result.playbackTracking;
       this.cpn = getCpn();
+    },
+
+    // Asks /player again until the scheduled live stream starts, then loads it in place
+    watchUpcoming(videoId) {
+      clearTimeout(this.upcomingTimer);
+      const upcoming = this.session.upcoming;
+      if (!upcoming) return;
+      // The countdown ticks until stopUpcoming()
+      if (!this.clockTimer) {
+        this.now = Date.now();
+        this.clockTimer = setInterval(() => {
+          this.now = Date.now();
+        }, 1000);
+      }
+      // Far from the start one check a few minutes before it, not one every pollDelayMs
+      const untilStart = upcoming.startTime ? upcoming.startTime - Date.now() : 0;
+      const delay = Math.max(upcoming.pollDelayMs, Math.min(untilStart - 5 * 60 * 1000, 30 * 60 * 1000));
+      this.upcomingTimer = setTimeout(async () => {
+        const state = await this.$youtube.getUpcomingState(videoId).catch(() => null);
+        if (this.session.videoId !== videoId || !this.session.upcoming) return;
+        if (!state || state.upcoming) {
+          if (state) this.session.upcoming = state.upcoming;
+          this.watchUpcoming(videoId);
+          return;
+        }
+        this.load(videoId, this.session.list, null, true, true);
+      }, delay);
+    },
+
+    stopUpcoming() {
+      clearTimeout(this.upcomingTimer);
+      clearInterval(this.clockTimer);
+      this.clockTimer = null;
     },
 
     loadVotes(videoId, page) {
@@ -532,6 +612,7 @@ export default {
 
     close() {
       clearInterval(this.watchInterval);
+      this.stopUpcoming();
       this.nextCountdown = 0;
       if (this.$route.path !== "/watch") {
         this.isFullscreen = false;
@@ -696,6 +777,15 @@ export default {
   align-items: center;
   justify-content: center;
   background: rgba(0, 0, 0, 0.35);
+}
+
+.global-player__upcoming {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: #fff;
+  text-align: center;
+  text-shadow: 0 0 0.5rem #000;
 }
 
 .global-player__loading-top {

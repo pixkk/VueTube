@@ -7,7 +7,9 @@ export default {
     library: "Бібліотека",
     restart: "Перезапустити",
     later: "Пізніше",
-    settingRestart: "Зміна цього параметра вимагає перезапуску"
+    settingRestart: "Зміна цього параметра вимагає перезапуску",
+    liveIn: "Ефір почнеться через",
+    waitingForLive: "Очікування початку трансляції",
   },
 
   index: {

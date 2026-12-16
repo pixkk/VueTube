@@ -9,7 +9,9 @@ export default {
     okay: "Okay",
     quality: "Quality",
     yes: "Yes",
-    no: "No"
+    no: "No",
+    liveIn: "Live in",
+    waitingForLive: "Waiting for the stream to start",
   },
 
   pages: {
